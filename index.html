@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>밤 기차 스터디</title><meta name="claude:search" content="눈 오는 밤 기차 객실 풍경 위에 오늘 날짜와 시계, 큰 글씨 메모장이 떠 있는 공부 화면. 뽀모도로 타이머, 스톱워치, 할 일, 공부 기록, 철길과 눈바람 소리가 있다. Night train study timer, clock and notepad.">
-<!-- 밤 기차 스터디 v9 -->
+<!-- 밤 기차 스터디 v9.1 -->
 <style>@font-face{font-family:'NT Round';font-weight:400 700;font-style:normal;font-display:block;size-adjust:100%;ascent-override:92%;descent-override:23%;line-gap-override:0%;src:url(156d6211bc.woff2) format('woff2')}
 @font-face{font-family:'NT Book';font-weight:400 700;font-style:normal;font-display:block;size-adjust:92%;ascent-override:98%;descent-override:16%;line-gap-override:0%;src:url(f81a6a66cc.woff2) format('woff2')}
 @font-face{font-family:'NT Hand';font-weight:400 700;font-style:normal;font-display:block;size-adjust:126%;ascent-override:80%;descent-override:24%;line-gap-override:0%;src:url(2224fde190.woff2) format('woff2')}
@@ -556,7 +556,7 @@ function createStage(canvas, S, onReady) {
   function show(d) {
     if (cur && W) { draw(); bind(15, fadeTex); gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 0, 0, W, H, 0); fade = 1; }
     if (cur && small) drop(cur);                                       /* after the cross-fade, one at a time */
-    cur = d; name = d.k; dirty = true; hold();
+    cur = d; name = d.k; dirty = true; settle();
     maskReset();
   }
   const fadeTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, fadeTex);
@@ -768,36 +768,67 @@ function createStage(canvas, S, onReady) {
   }
   /* ---- every refresh of the screen (up to 150), evenly. A slower machine first halves a fast screen, then loses a little
      resolution, then settles at half again (30 on a 60 Hz screen) ---- */
-  let cut = false, half = false, native = 0, fast = false, warm = 12, lag = 0, lastRaf = 0, lastDraw = 0, holdUntil = 0, bad = 0, good = 0, upWait = 5, sinceUp = 99;
+  /*GOV*/
+  let cut = false, half = false, native = 0, fast = false, warm = 12, lag = 0, lastRaf = 0, lastDraw = 0, holdUntil = 0;
+  let late = 0, okFor = 0, upWait = 1500, ups = 0, sinceUp = 1e9, trial = null, barred = 0, barFor = 15000, winT = 0;
   const gaps = [], ticks = [], drawn = [];
-  const hold = () => { holdUntil = performance.now() + 1500; ticks.length = 0; };
+  const hold = (ms = 700) => { holdUntil = Math.max(holdUntil, performance.now() + ms); ticks.length = 0; winT = 0; late = okFor = 0; };
+  const settle = () => { trial = null; hold(4000); };       /* after loading, a new view, pressing begin, coming back to the tab */
   let sharpMips = true;
   function mipFilter() {                                   /* blend between mip levels while the machine has the room: no shimmer, no popping */
     const want = quality !== 'light' && !half && auto >= .75; if (want === sharpMips) return; sharpMips = want; gl.activeTexture(gl.TEXTURE14);
     for (const t of shared.concat(stTex || [])) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, want ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR_MIPMAP_NEAREST); }
   }
+  const level = () => [cut, half, auto];
+  function toLevel(l) { cut = l[0]; half = l[1]; if (auto !== l[2]) { auto = l[2]; size(); } mipFilter(); }
+  function stepDown() {                                     /* one notch; false when there is nothing left to give */
+    if (fast && !cut) cut = true; else if (auto > .71) { auto = Math.max(.7, auto * .84); size(); } else if (!half) half = true; else return false;
+    mipFilter(); return true;
+  }
+  function stepUp() { if (half) half = false; else if (auto < 1) { auto = Math.min(1, auto / .84); size(); } else cut = false; mipFilter(); }
+  /* Judged on the median of half-second windows, so a single long hitch counts for nothing. A step that does not
+     make the rhythm better (a browser slowing every page alike) is taken back instead of stacked. */
   function govern(gap, now) {
     if (quality !== 'auto' || now < holdUntil || gap > 250) return;
-    ticks.push(gap); if (ticks.length < 50) return;
-    const m = ticks.sort((a, b) => a - b).slice(0, 45).reduce((a, b) => a + b, 0) / 45; ticks.length = 0; sinceUp++;
-    if (m > period * 1.14) { good = 0; if (++bad < 2) return; bad = 0;
-      if (sinceUp < 6) upWait = Math.min(120, upWait * 2);
-      if (fast && !cut) cut = true; else if (auto > .71) { auto = Math.max(.7, auto * .84); size(); } else if (!half) half = true; else return;
-      mipFilter(); hold();
-    } else { bad = 0; if (m < period * 1.05 && (half || auto < 1 || cut) && ++good >= upWait) { good = 0; sinceUp = 0; if (half) half = false; else if (auto < 1) { auto = Math.min(1, auto / .84); size(); } else cut = false; mipFilter(); hold(); } }
+    ticks.push(gap); winT += gap; if (winT < 500 || ticks.length < 8) return;
+    const m = ticks.sort((a, b) => a - b)[ticks.length >> 1], span = winT; ticks.length = 0; winT = 0; sinceUp += span;
+    if (m > period * 1.14) {
+      okFor = 0; if (++late < (sinceUp < 6000 ? 2 : 3)) return; late = 0;
+      if (sinceUp < 6000) {                                 /* the step up really failed: take it back, wait longer next time */
+        sinceUp = 1e9; upWait = Math.min(120000, upWait * 6); ups = 0; stepDown(); hold(); return;
+      }
+      if (now < barred) return;
+      if (!trial) trial = { base: m, from: level() };
+      else if (m < trial.base * .9) trial = { base: m, from: level() };           /* the last notch helped: keep it */
+      else if (half || (!(fast && !cut) && auto <= .71)) {                        /* nothing helped: it is not our load */
+        toLevel(trial.from); trial = null; barred = now + barFor; barFor = Math.min(120000, barFor * 2); hold(); return;
+      }
+      if (stepDown()) hold(); else trial = null;
+    } else {
+      late = 0; if (trial) { trial = null; barFor = 15000; }
+      if (!(half || auto < 1 || cut)) { if (sinceUp > 10000) { upWait = 1500; ups = 0; } return; }
+      okFor = m < period * 1.08 ? okFor + span : 0;
+      if (okFor < (ups ? Math.min(upWait, 1000) : upWait)) return;
+      stepUp(); ups = half || auto < 1 || cut ? 1 : 0; sinceUp = 0; hold();
+    }
   }
-  function loop(now) {
-    requestAnimationFrame(loop); const tick = now - lastRaf; lastRaf = now;
-    if (document.hidden || !cur) { lastDraw = now; hold(); return; }
+  function pace(now) {                                      /* is this tick one to draw? then how long since the last drawing */
+    const tick = now - lastRaf; lastRaf = now;
+    if (document.hidden || !cur) { lastDraw = now; hold(); return 0; }
     if (tick > 3 && tick < 250) { gaps.push(tick); if (gaps.length > 24) gaps.shift(); }
     if (gaps.length >= 8) { const low = [...gaps].sort((a, b) => a - b)[gaps.length >> 3]; if (!native || low < native * .96) native = Math.max(4, low); else if (low < native * 1.04) native += (low - native) * .02; }   /* the screen's own rhythm: the quickest it has ticked */
-    if (warm > 0) { warm--; lastDraw = now; return; }         /* a few quiet ticks first, to hear that rhythm */
+    if (warm > 0) { warm--; lastDraw = now; return 0; }       /* a few quiet ticks first, to hear that rhythm */
     const r = native || 1000 / 60, base = Math.max(1, Math.ceil(1000 / 150 / r - .08)); fast = base * r < 12.5;
     period = base * r * (cut && fast ? 2 : 1) * (half ? 2 : 1);
-    const raw = now - lastDraw; if (raw < period - r * .5) return; lastDraw = now;
+    const raw = now - lastDraw; if (raw < period - r * .5) return 0; lastDraw = now;
     govern(raw, now);
     let gap = raw;
     if (Math.abs(raw - period) < r * .2) { lag = Math.max(-r, Math.min(r, lag + raw - period)); gap = period + lag * .08; lag *= .92; } else lag = 0;   /* even steps that still keep the clock */
+    return gap;
+  }
+  /*/GOV*/
+  function loop(now) {
+    requestAnimationFrame(loop); const gap = pace(now); if (!gap) return;
     const s = Math.min(.1, gap / 1000), e = 1 - Math.exp(-s * 6); let moving = false;
     if (!grab && (vel[0] || vel[1])) for (const i of [0, 1]) { const L = i ? 1.6 : 1; panTo[i] = Math.max(-L, Math.min(L, panTo[i] + vel[i] * s)); vel[i] *= Math.exp(-s * 5); if (Math.abs(vel[i]) < .02) vel[i] = 0; }
     for (const i of [0, 1]) if (pan[i] !== panTo[i]) { pan[i] += (panTo[i] - pan[i]) * e; if (Math.abs(panTo[i] - pan[i]) < 2e-3) pan[i] = panTo[i]; moving = true; }
@@ -854,12 +885,14 @@ function createStage(canvas, S, onReady) {
     if (id === 'cup') { if (cupT <= 0) cupT = 2.8; return true; }
     return false;
   }
-  addEventListener('resize', () => { hold(); size(); if (cur && pickName(base) !== name) goView(base); else draw(); });
+  addEventListener('visibilitychange', () => { if (!document.hidden) settle(); });
+  addEventListener('click', e => { if (e.target && e.target.id === 'begin') settle(); }, true);
+  addEventListener('resize', () => { hold(1500); size(); if (cur && pickName(base) !== name) goView(base); else draw(); });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); setTimeout(() => location.reload(), 800); });
   size();
   (async () => {
     shared = await Promise.all((S.layers || []).map(async s => outsideTexture(await decode(s), true))); if (S.station) stTex = outsideTexture(await decode(S.station), false);
-    await goView('home'); lastRaf = lastDraw = performance.now(); hold(); requestAnimationFrame(loop); onReady();
+    await goView('home'); lastRaf = lastDraw = performance.now(); settle(); requestAnimationFrame(loop); onReady();
     if (!small) for (const k of ['window', 'table', 'berth']) {                 /* decode, read back and upload ahead, so a view change never stalls */
       await new Promise(r => setTimeout(r, 500)); await new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : setTimeout(r, 0));
       await viewData(k).catch(() => { });
@@ -868,9 +901,9 @@ function createStage(canvas, S, onReady) {
   return {
     setMemo, glassRect, memo: () => memoK,
     renderer: { domElement: canvas }, goView, draw, redraw() { dirty = true; },
-    stats: () => { const now = performance.now(); return { frames, fps: drawn.filter(t => t > now - 1000).length, target: Math.round(1000 / period), native, ready: Object.keys(ready), W, H, auto, view: name, T, speed, travel, small, texBytes, station: { mode: ST.mode, want: ST.want, off: stOff(), visible: ST.at !== null && Math.abs(stOff()) <= FAR, at: ST.at } }; },
+    stats: () => { const now = performance.now(); return { frames, fps: drawn.filter(t => t > now - 1000).length, target: Math.round(1000 / period), native, ready: Object.keys(ready), W, H, auto, half, cut, view: name, T, speed, travel, small, texBytes, station: { mode: ST.mode, want: ST.want, off: stOff(), visible: ST.at !== null && Math.abs(stOff()) <= FAR, at: ST.at } }; },
     roamed: () => roamed, onRoam(f) { roamCb = f; }, onPick(f) { pick = f; },
-    setQuality(q) { quality = q; auto = 1; cut = half = false; bad = good = 0; upWait = 5; mipFilter(); hold(); size(); draw(); }, snow(on) { fall = on; dirty = true; }, freeze(on) { if (on === still) return; still = on; if (on) { snap(); vel = [0, 0]; } dirty = true; }, setLight(i) { light = S.lights[i] ? i : 0; }, station,
+    setQuality(q) { quality = q; auto = 1; cut = half = false; late = okFor = ups = barred = 0; upWait = 1500; barFor = 15000; sinceUp = 1e9; trial = null; mipFilter(); hold(); size(); draw(); }, snow(on) { fall = on; dirty = true; }, freeze(on) { if (on === still) return; still = on; if (on) { snap(); vel = [0, 0]; } dirty = true; }, setLight(i) { light = S.lights[i] ? i : 0; }, station,
     hotspots, act, lampState: () => ({ ...on }), setLamps(o = {}) { for (const k in on) if (typeof o[k] === 'boolean') on[k] = o[k]; dirty = true; }, breath, wipe, onGlass, setWipe(v) { wiping = !!v; rub = null; },
     _rate() { native = 0; gaps.length = 0; warm = 0; }, _station(r) { ST.first = false; if (r === null) { ST.at = null; ST.mode = 'run'; speed = 1; } else { ST.mode = 'hold'; ST.at = travel - r * FAR / SK; speed = r ? .5 : 0; } draw(); },
     _step(dt, n = 1) { while (n--) step(dt); },
@@ -887,9 +920,9 @@ function railSound(s, t = 11) {                            /* two bogies over a 
     let ph = 0, n1 = 0, n2 = 0; const f = 62 + 12 * R(), d = .075 + .02 * R();
     ev.add(at, s * .34 | 0, i => { const x = i / s; ph += Es * f * (1 + .8 * Math.exp(-x / .012)) / s; n1 += lp(760) * (W() - n1); n2 += lp(240) * (n1 - n2); return (Math.sin(ph) * .85 * Math.exp(-x / d) + (n1 - n2) * 1.5 * Math.exp(-x / .028) + (n1 - n2) * .35 * Math.exp(-x / .11)) * Math.min(1, i / (s * .003)); }, amp, pan);
   }
-  return n => { const end = pos + n, o = [new Float32Array(n), new Float32Array(n)];
-    while (next < end) { const a = .23 + .05 * R(); hit(next, a, .42); hit(next + s * .155 | 0, a * .82, .46); hit(next + s * .60 | 0, a * .58, .60); hit(next + s * .755 | 0, a * .48, .62); next += s * (1.62 + .05 * R()) | 0; }
-    for (let i = 0; i < n; i++) { if (pos >= gAt) { gt = .75 + .5 * R(); gAt = pos + s * (2 + 4 * R()) | 0; } g += lp(.25) * (gt - g); const e = ev.take(pos);
+  return function* (n) { const end = pos + n, o = [new Float32Array(n), new Float32Array(n)];
+    while (next < end) { const a = .23 + .05 * R(); hit(next, a, .42); yield; hit(next + s * .155 | 0, a * .82, .46); yield; hit(next + s * .60 | 0, a * .58, .60); yield; hit(next + s * .755 | 0, a * .48, .62); yield; next += s * (1.62 + .05 * R()) | 0; }
+    for (let i = 0; i < n; i++) { (i & SL) === SL && (yield); if (pos >= gAt) { gt = .75 + .5 * R(); gAt = pos + s * (2 + 4 * R()) | 0; } g += lp(.25) * (gt - g); const e = ev.take(pos);
       for (let c = 0; c < 2; c++) { const q = S[c], w = W(); q.a += k1 * (w - q.a); q.b += k1 * (q.a - q.b); q.c += k2 * (q.b - q.c); q.h += kh * (w - q.h); q.m += km_ * (q.h - q.m); o[c][i] = Gc(((q.b - q.c * .6) * 1.25 + (q.h - q.m) * .030) * g + e[c]); } pos++; }
     return o; };
 }
@@ -899,8 +932,8 @@ function cabinSound(s, t = 12) {                           /* wood creaks, a cup
     ev.add(at, s * L | 0, i => { const x = i / (s * L); acc += (steps * (.6 + x)) / s; let imp = 0; if (acc >= 1) { acc -= 1; imp = .6 + .8 * R(); } r = f0 * (1 + .35 * x); const y = imp + 2 * g * Math.cos(Es * r * 3 / s) * b1 - g * g * b2; b2 = b1; b1 = y; return y * Math.sin(Math.PI * x) ** 1.2 * .5; }, amp, pan); }
   function doCup(at) { const m = 5 + R() * 9 | 0, pan = .52 + .1 * R(), f = 2350 + 350 * R(); let q = at; for (let j = 0; j < m; j++) { const A = .022 * (.4 + R()) * Math.sin(Math.PI * (j + .7) / (m + .6)), ff = f * (1 + .02 * (R() - .5)); ev.add(q, s * .16 | 0, i => { const x = i / s; return (Math.sin(Es * ff * x) * Math.exp(-x / .030) + .5 * Math.sin(Es * ff * 1.83 * x) * Math.exp(-x / .016)) * Math.min(1, i / 30); }, A, pan); q += s * (.045 + .05 * R()) | 0; } }
   let a = [0, 0], b = [0, 0];
-  return n => { const end = pos + n, o = [new Float32Array(n), new Float32Array(n)]; while (creak < end) { doCreak(creak); creak += s * (2.5 + exp(4.5)) | 0; } while (cup < end) { doCup(cup); cup += s * (7 + exp(8)) | 0; }
-    for (let i = 0; i < n; i++) { const e = ev.take(pos++); for (let c = 0; c < 2; c++) { a[c] += lp(420) * (W() - a[c]); b[c] += lp(140) * (a[c] - b[c]); o[c][i] = Gc(e[c] + (a[c] - b[c]) * .035); } } return o; };
+  return function* (n) { const end = pos + n, o = [new Float32Array(n), new Float32Array(n)]; while (creak < end) { doCreak(creak); creak += s * (2.5 + exp(4.5)) | 0; yield; } while (cup < end) { doCup(cup); cup += s * (7 + exp(8)) | 0; yield; }
+    for (let i = 0; i < n; i++) { (i & SL) === SL && (yield); const e = ev.take(pos++); for (let c = 0; c < 2; c++) { a[c] += lp(420) * (W() - a[c]); b[c] += lp(140) * (a[c] - b[c]); o[c][i] = Gc(e[c] + (a[c] - b[c]) * .035); } } return o; };
 }
 function eaveSound(s, t = 21) {                            /* water falling off the tile grooves on to stone */
   const { R, W, lp } = Wc(s, t), ev = Ld(s, 2), spots = Array.from({ length: 11 }, (_, i) => ({ f: 620 + 900 * R(), pan: .06 + .88 * i / 10, per: .42 + .75 * R(), amp: .35 + .65 * R(), at: s * R() * 1.2 | 0 })); let pos = 0;
@@ -1243,35 +1276,78 @@ function Bo(s) {
     );
   };
 }
-var $m = new WeakMap();
-function Hc(s, t, e) {
-  let n = $m.get(s);
-  n || $m.set(s, (n = new Map()));
-  let i = n.get(t);
-  return (i || n.set(t, (i = e())), i);
+/* Sound is made ahead of time in small slices (no Worker), so nothing blocks the page. A job is a generator that yields every few hundred samples. */
+var PQ = [], Pst = { syncNotes: 0, syncChunks: 0, slices: 0, maxSlice: 0 }, Pon = 0, Pmc = null, SL = 255;
+function Pjob(gen, due, fin, owner) {
+  let j = { gen, due, owner, done: !1, val: void 0,
+    step() { if (j.done) return; let r = gen.next(); r.done && ((j.done = !0), (j.val = r.value), fin && fin(r.value)); } };
+  return Padd(j);
 }
-function Ss(s, t, e, n) {
+function Padd(j) { return ((j.queued = !0), PQ.push(j), Pkick(), j); }
+function Pfinish(j) { for (; !j.done;) j.step(); return j.val; }
+function Pcancel(owner) { PQ = PQ.filter((j) => j.owner !== owner || ((j.queued = !1), !1)); }
+function Pkick() {
+  if (Pon || !PQ.length) return;
+  Pon = 1;
+  if (document.hidden) {                          /* timers crawl in a hidden tab; messages do not */
+    Pmc || ((Pmc = new MessageChannel()), (Pmc.port1.onmessage = Ppump));
+    Pmc.port2.postMessage(0);
+  } else setTimeout(Ppump, PQ.some((j) => j.due - performance.now() < 2500) ? 0 : 12);
+}
+function Ppump() {
+  Pon = 0;
+  let t0 = performance.now(), t = t0;
+  for (; t - t0 < 2.5;) {
+    let best = null;
+    for (let j of PQ) !j.done && (!best || j.due < best.due) && (best = j);
+    if (!best) break;
+    do { best.step(); t = performance.now(); } while (!best.done && t - t0 < 2.5);
+  }
+  PQ = PQ.filter((j) => !j.done);
+  Pst.slices++; Pst.maxSlice = Math.max(Pst.maxSlice, t - t0);
+  Pkick();
+}
+var $m = new WeakMap();
+function Hm(s) { let n = $m.get(s); return (n || $m.set(s, (n = new Map())), n); }
+function Hj(s, [t, e], due, owner) {              /* ask for a buffer ahead of time */
+  let n = Hm(s), i = n.get(t);
+  if (!i) n.set(t, Pjob(e(), due, (v) => n.set(t, v), owner));
+  else if (i.step) { i.due = Math.min(i.due, due); i.owner = owner; i.queued || Padd(i); }
+}
+var Hr = (s, [t]) => { let i = Hm(s).get(t); return !!i && !i.step; };
+function Hc(s, t, e) {                            /* the buffer now; made on the spot only if it was not ready */
+  let n = Hm(s), i = n.get(t);
+  if (i && !i.step) return i;
+  s.startRendering || Pst.syncNotes++;
+  if (i) return Pfinish(i);
+  let g = e(), r;
+  for (; !(r = g.next()).done;);
+  return (n.set(t, r.value), r.value);
+}
+function* Ss(s, t, e, n) {
   let i = s.sampleRate,
     r = Math.ceil(t * i),
     o = s.createBuffer(e, r, i);
-  for (let a = 0; a < e; a++) n(o.getChannelData(a), i, a);
+  for (let a = 0; a < e; a++) yield* n(o.getChannelData(a), i, a);
   return o;
 }
 var gr = (s, t, e = 0.06) => {
   let n = Math.floor(e * t);
   for (let i = 0; i < n; i++) s[s.length - 1 - i] *= i / n;
 };
-function kc(s, t, e, n) {
-  return Hc(s, t + e + (n ? "h" : "s"), () => {
+var kc = (s, t, e, n) => Hc(s, ...kcR(s, t, e, n));
+function kcR(s, t, e, n) {
+  return [t + e + (n ? "h" : "s"), function* () {
     let i = Hb(e),
       r = n ? 1 : 0.6,
       o = Bo(e * 31 + (n ? 7 : 3));
     if (t === "bass")
-      return Ss(s, 1.8, 1, (l, c) => {
+      return yield* Ss(s, 1.8, 1, function* (l, c) {
         for (let u = 0; u < l.length; u++) {
           let d = u / c,
             h = (1 - Math.exp(-d / 0.012)) * Math.exp(-d / 1),
             f = Vc * i * d;
+          (u & SL) === SL && (yield);
           l[u] =
             h *
             (Math.sin(f) +
@@ -1282,7 +1358,7 @@ function kc(s, t, e, n) {
         gr(l, c, 0.15);
       });
     let a = 1.5 * Math.pow(220 / i, 0.35);
-    return Ss(s, Math.min(3.6, a * 2.6), 2, (l, c, u) => {
+    return yield* Ss(s, Math.min(3.6, a * 2.6), 2, function* (l, c, u) {
       let d = Math.pow(2, (u ? 3.2 : -3.2) / 1200),
         h = Vc * i * d,
         f = u * 0.7,
@@ -1290,6 +1366,7 @@ function kc(s, t, e, n) {
       if (t === "epiano") {
         let v = r * Math.min(1.5, Math.pow(330 / i, 0.5) * 1.25);
         for (let g = 0; g < l.length; g++) {
+          (g & SL) === SL && (yield);
           let p = g / c,
             x = (1 - Math.exp(-p / 0.006)) * Math.exp(-p / a),
             y = v * (0.9 * Math.exp(-p / 0.45) + 0.22);
@@ -1311,6 +1388,7 @@ function kc(s, t, e, n) {
           ph: o() * 0.4,
         }));
         for (let g = 0; g < l.length; g++) {
+          (g & SL) === SL && (yield);
           let p = g / c,
             x = 0;
           for (let y of v)
@@ -1322,6 +1400,7 @@ function kc(s, t, e, n) {
         }
       } else if (t === "celesta")
         for (let v = 0; v < l.length; v++) {
+          (v & SL) === SL && (yield);
           let g = v / c,
             p = (1 - Math.exp(-g / 0.006)) * Math.exp(-g / (a * 0.9));
           l[v] =
@@ -1332,6 +1411,7 @@ function kc(s, t, e, n) {
         }
       else
         for (let v = 0; v < l.length; v++) {
+          (v & SL) === SL && (yield);
           let g = v / c,
             p = (1 - Math.exp(-g / 0.007)) * Math.exp(-g / a);
           l[v] =
@@ -1342,15 +1422,17 @@ function kc(s, t, e, n) {
         }
       gr(l, c, 0.2);
     });
-  });
+  }];
 }
-function zc(s, t, e) {
-  return Hc(s, t + e, () => {
+var zc = (s, t, e) => Hc(s, ...zcR(s, t, e));
+function zcR(s, t, e) {
+  return [t + e, function* () {
     let n = Bo(1e3 + e * 17 + t.length);
-    return t === "kick"
-      ? Ss(s, 0.45, 1, (i, r) => {
+    return yield* t === "kick"
+      ? Ss(s, 0.45, 1, function* (i, r) {
           let o = 0;
           for (let a = 0; a < i.length; a++) {
+            (a & SL) === SL && (yield);
             let l = a / r;
             ((o += (Vc * (48 + 55 * Math.exp(-l / 0.035))) / r),
               (i[a] =
@@ -1361,10 +1443,11 @@ function zc(s, t, e) {
           gr(i, r);
         })
       : t === "snare"
-        ? Ss(s, 0.42, 2, (i, r) => {
+        ? Ss(s, 0.42, 2, function* (i, r) {
             let o = 0,
               a = 0;
             for (let l = 0; l < i.length; l++) {
+              (l & SL) === SL && (yield);
               let c = l / r,
                 u = n() * 2 - 1;
               ((o += 0.38 * (u - o)),
@@ -1378,10 +1461,11 @@ function zc(s, t, e) {
             }
             gr(i, r);
           })
-        : Ss(s, 0.12, 2, (i, r) => {
+        : Ss(s, 0.12, 2, function* (i, r) {
             let o = 0,
               a = 0;
             for (let l = 0; l < i.length; l++) {
+              (l & SL) === SL && (yield);
               let c = l / r,
                 u = n() * 2 - 1;
               ((o += 0.7 * (u - o)),
@@ -1391,38 +1475,41 @@ function zc(s, t, e) {
             }
             gr(i, r, 0.02);
           });
-  });
+  }];
 }
-function Gb(s) {
-  return Hc(s, "ir", () =>
-    Ss(s, 1.7, 2, (t, e, n) => {
+var Gb = (s) => Hc(s, ...GbR(s));
+function GbR(s) {
+  return ["ir", () =>
+    Ss(s, 1.7, 2, function* (t, e, n) {
       let i = Bo(91 + n * 13),
         r = 0;
       for (let o = 0; o < t.length; o++) {
+        (o & SL) === SL && (yield);
         let a = o / e,
           l = 0.55 * Math.exp(-a / 0.8) + 0.08;
         ((r += l * (i() * 2 - 1 - r)),
           (t[o] = a < 0.012 ? 0 : r * Math.exp(-a / 0.42)));
       }
       gr(t, e, 0.3);
-    }),
-  );
+    })];
 }
-function Wb(s) {
-  return Hc(s, "vinyl", () =>
-    Ss(s, 7.3, 2, (t, e, n) => {
+var Wb = (s) => Hc(s, ...WbR(s));
+function WbR(s) {
+  return ["vinyl", () =>
+    Ss(s, 7.3, 2, function* (t, e, n) {
       let i = Bo(5 + n),
         r = 0;
-      for (let o = 0; o < t.length; o++)
+      for (let o = 0; o < t.length; o++) {
+        (o & SL) === SL && (yield);
         ((r += 0.35 * (i() * 2 - 1 - r)), (t[o] = r * 0.0022));
+      }
       for (let o = 0; o < 22; o++) {
         let a = Math.floor(i() * (t.length - 200)),
           l = 0.004 + 0.012 * i() * i();
         for (let c = 0; c < 90; c++)
           t[a + c] += l * (i() * 2 - 1) * Math.exp(-c / 18);
       }
-    }),
-  );
+    })];
 }
 var Pd = (s, t, e, n) => {
   let i = t.currentTime;
@@ -1532,7 +1619,7 @@ function Jm(s, t, e = {}) {
     let $ = s.createBufferSource(),
       Q = s.createGain(),
       L = Math.max(ot.t, s.currentTime);
-    (($.buffer = ot.buf),
+    (($.buffer = Hc(s, ...ot.buf)),
       ot.rate && ($.playbackRate.value = ot.rate),
       $.connect(Q),
       Q.connect(ot.bus),
@@ -1673,7 +1760,7 @@ function Jm(s, t, e = {}) {
           Wt = V(ot, nt) + dt * (0.012 + i() * 0.01) + ht() * 0.5;
         (yt.push({
           t: Wt,
-          buf: kc(s, n.keys, Ut, Ct > 0.9),
+          buf: kcR(s, n.keys, Ut, Ct > 0.9),
           bus: u,
           gain: 0.082 * Ct * (n.keys === "felt" ? 1.1 : 1),
           off: ut * r * 0.97,
@@ -1688,7 +1775,7 @@ function Jm(s, t, e = {}) {
       let dt = V(ot, nt) + ht() * 0.6;
       (yt.push({
         t: dt,
-        buf: kc(s, "bass", ut, !1),
+        buf: kcR(s, "bass", ut, !1),
         bus: h,
         gain: Ut,
         off: pt * r,
@@ -1717,21 +1804,21 @@ function Jm(s, t, e = {}) {
       for (let pt of ut) {
         let Ut = V(ot, pt) + ht() * 0.4,
           dt = (pt === 0 ? 0.34 : 0.25) * (0.9 + i() * 0.2);
-        yt.push({ t: Ut, buf: zc(s, "kick", 0), bus: m, gain: dt });
+        yt.push({ t: Ut, buf: zcR(s, "kick", 0), bus: m, gain: dt });
         for (let Ct of [d, f])
           yt.push({ t: Ut, duck: Ct.gain, depth: pt === 0 ? 0.66 : 0.74 });
       }
       for (let pt of [1, 3])
         yt.push({
           t: V(ot, pt) + 0.014 + ht() * 0.5,
-          buf: zc(s, "snare", Math.floor(i() * 3)),
+          buf: zcR(s, "snare", Math.floor(i() * 3)),
           bus: m,
           gain: 0.15 * (0.85 + i() * 0.3),
         });
       nt &&
         yt.push({
           t: V(ot, 3.5) + ht(),
-          buf: zc(s, "snare", 2),
+          buf: zcR(s, "snare", 2),
           bus: m,
           gain: 0.06,
         });
@@ -1741,7 +1828,7 @@ function Jm(s, t, e = {}) {
           i() < 0.07 ||
           yt.push({
             t: V(ot, Ut) + ht(),
-            buf: zc(s, "hat", Math.floor(i() * 3)),
+            buf: zcR(s, "hat", Math.floor(i() * 3)),
             bus: m,
             gain: (pt % 2 ? 0.06 : 0.038) * (0.7 + i() * 0.6),
           });
@@ -1762,7 +1849,7 @@ function Jm(s, t, e = {}) {
           Ct = 0.75 + i() * 0.35;
         (yt.push({
           t: dt,
-          buf: kc(s, n.lead, Ut, Ct > 1),
+          buf: kcR(s, n.lead, Ut, Ct > 1),
           bus: v,
           gain: (n.lead === "epiano" ? 0.12 : 0.1) * Ct,
           off: Math.max(0.5, ut.len) * r * 1.3,
@@ -1773,16 +1860,27 @@ function Jm(s, t, e = {}) {
     }
     return yt;
   }
+  let live = !!s.startRendering, t0 = F, fadeTo = null, owner = {},
+    ahead = s.startRendering ? 0 : 2 * o,
+    due = (t) => performance.now() + (t - s.currentTime) * 1e3;
   return {
     mood: n,
     schedule(ot) {
       if (at) return;
-      for (
-        F < s.currentTime - 0.1 && ((F = s.currentTime + 0.1), (N = []));
-        F < ot + 0.3;
-      )
-        (N.push(...Dt(F)), (F += o), k++);
+      F < s.currentTime - 0.1 && ((F = s.currentTime + 0.1), (N = []));
+      for (; F < ot + 0.3 + ahead;) {
+        let ev = Dt(F);
+        if (!s.startRendering) for (let q of ev) q.buf && Hj(s, q.buf, due(live || q.t >= t0 + o - 0.05 ? q.t : s.currentTime), owner);
+        (N.push(...ev), (F += o), k++);
+      }
       N.sort((Q, L) => Q.t - L.t);
+      if (!live) {                                   /* begin when the first bar is ready */
+        if (N.some((q) => q.buf && q.t < t0 + o - 0.05 && !Hr(s, q.buf))) return;
+        let d = Math.max(0, s.currentTime + 0.15 - t0);
+        for (let q of N) q.t += d;
+        ((F += d), (live = !0), fadeTo && Pd(b.gain, s, fadeTo[0], fadeTo[1]));
+      }
+      for (; N.length && N[0].t < s.currentTime - 0.1;) N.shift();
       let $ = 0;
       for (; $ < N.length && N[$].t < ot;) {
         let Q = N[$++];
@@ -1795,14 +1893,14 @@ function Jm(s, t, e = {}) {
       N.splice(0, $);
     },
     fade(ot, $) {
-      Pd(b.gain, s, ot, $);
+      live ? Pd(b.gain, s, ot, $) : (fadeTo = [ot, $]);
     },
     setVolume(ot) {
       Pd(w.gain, s, ot, 0.2);
     },
     stop(ot = 0.5) {
       if (at) return;
-      ((at = !0), (N = []), Pd(b.gain, s, 0, ot));
+      ((at = !0), (N = []), Pcancel(owner), Pd(b.gain, s, 0, ot));
       let $ = s.currentTime + ot + 0.05;
       for (let Q of J)
         try {
@@ -1904,9 +2002,10 @@ function Km(s, t = 1) {
     o = i(0.35),
     a = i(70),
     l = 0;
-  return (c) => {
+  return function* (c) {
     let u = [new Float32Array(c), new Float32Array(c)];
     for (let d = 0; d < c; d++) {
+      (d & SL) === SL && (yield);
       for (let h = 0; h < 2; h++) {
         let f = r[h],
           m = n();
@@ -2008,7 +2107,7 @@ function Qm(s, t = 3) {
     a = 0,
     l = s * 3,
     c = s * 9;
-  function u(h) {
+  function* u(h) {
     let f = 0.45 + 0.35 * e(),
       m = 0.2 + 0.6 * e(),
       v = 0,
@@ -2038,6 +2137,7 @@ function Qm(s, t = 3) {
       0.2 + 0.08 * e(),
       m,
     ),
+      yield,
       o.add(
         h + ((s * (f + 0.02)) | 0),
         (s * 0.08) | 0,
@@ -2049,7 +2149,7 @@ function Qm(s, t = 3) {
         m,
       ));
   }
-  function d(h) {
+  function* d(h) {
     let f = 0.15 + 0.7 * e(),
       m = h;
     for (let v = 0, g = (5 + e() * 11) | 0; v < g; v++) {
@@ -2069,16 +2169,18 @@ function Qm(s, t = 3) {
         0.09 + 0.05 * e(),
         f,
       ),
+        yield,
         (m +=
           (s * (p + 0.02 + (e() < 0.18 ? 0.25 + 0.3 * e() : 0.05 * e()))) | 0));
     }
   }
-  return (h) => {
+  return function* (h) {
     let f = a + h,
       m = [new Float32Array(h), new Float32Array(h)];
-    for (; l < f;) (u(l), (l += (s * (16 + r(12))) | 0));
-    for (; c < f;) (d(c), (c += (s * (11 + r(9))) | 0));
+    for (; l < f;) { (yield* u(l), (l += (s * (16 + r(12))) | 0)); yield; }
+    for (; c < f;) { (yield* d(c), (c += (s * (11 + r(9))) | 0)); yield; }
     for (let v = 0; v < h; v++) {
+      (v & SL) === SL && (yield);
       let g = o.take(a++);
       ((m[0][v] = Gc(g[0])), (m[1][v] = Gc(g[1])));
     }
@@ -2125,25 +2227,51 @@ function tg(s, t = 4) {
 }
 function eg(s, t, e) {
   let n = s.sampleRate,
-    i = s.currentTime + 0.05,
-    r = 0;
+    i = s.startRendering ? s.currentTime + 0.05 : null,
+    r = 0, ready = [], job = null, want = 2, dead = !1, owner = {};
+  function* piece() {
+    let v = e(n);
+    v.next && (v = yield* v);
+    let c = s.createBuffer(2, n, n);
+    return (c.getChannelData(0).set(v[0]), c.getChannelData(1).set(v[1]), c);
+  }
+  function fill() {
+    if (job || dead || s.startRendering || ready.length >= want) return;
+    let at = i === null ? s.currentTime : i + ready.length;
+    job = Pjob(piece(), performance.now() + (at - s.currentTime) * 1e3, (c) => { ((job = null), ready.push(c), fill()); }, owner);
+  }
+  function play(c) {
+    let u = s.createBufferSource();
+    ((u.buffer = c),
+      u.connect(t),
+      u.start(i),
+      r++,
+      (u.onended = () => {
+        (r--, u.disconnect());
+      }),
+      (i += 1));
+  }
+  fill();
   return {
     schedule(o) {
-      for (i < s.currentTime && (i = s.currentTime + 0.05); i < o;) {
-        let [a, l] = e(n),
-          c = s.createBuffer(2, n, n);
-        (c.getChannelData(0).set(a), c.getChannelData(1).set(l));
-        let u = s.createBufferSource();
-        ((u.buffer = c),
-          u.connect(t),
-          u.start(i),
-          r++,
-          (u.onended = () => {
-            (r--, u.disconnect());
-          }),
-          (i += 1));
+      let now = s.currentTime;
+      if (s.startRendering) {
+        for (i < now && (i = now + 0.05); i < o;) { let g = piece(), x; for (; !(x = g.next()).done;); play(x.value); }
+        return;
       }
+      if (dead) return;
+      want = Math.max(2, Math.ceil(o - now) + 1);
+      if (i === null) { if (ready.length < 2) return fill(); i = now + 0.05; }
+      for (i < now && (i = now + 0.05); i < o;) {
+        if (!ready.length) {
+          if (i > now + 0.2) break;                /* not due yet: the slices will get there */
+          fill(); Pst.syncChunks++; Pfinish(job);
+        }
+        play(ready.shift());
+      }
+      fill();
     },
+    stop() { ((dead = !0), (ready = []), Pcancel(owner)); },
     live: () => r,
   };
 }
@@ -2448,21 +2576,26 @@ function $b(s, t, e = (Date.now() % 1e5) + 1) {
         let C = s.createGain();
         return ((C.gain.value = 0), C.connect(w === "music" ? l : w === "rail" ? rg : n), C);
       })());
+  if (!s.startRendering) for (let n of [76, 83, 64]) Hj(s, kcR(s, "celesta", n, !1), performance.now() + 3e3);
   function y(w) {
     if (w === "fire") {
       let C = qm(s, x(w), e);
       return (C.fade(1, 0.1), { schedule: (b) => C.schedule(b) });
     }
     if (w === "music") {
-      let C = Jm(s, x(w), { mood: t.mood, seed: e + t.mood, volume: 1 });
-      return (
-        C.fade(1, 1.2),
-        {
-          schedule: (b) => C.schedule(b),
-          stop: () => C.stop(0.6),
-          live: C.live,
-        }
-      );
+      let C = null, dead = !1, out = x(w), mood = t.mood, owner = {},
+        need = s.startRendering ? [] : [GbR(s), WbR(s)],
+        make = () => { ((C = Jm(s, out, { mood, seed: e + mood, volume: 1 })), C.fade(1, 1.2)); };
+      for (let q of need) Hj(s, q, performance.now(), owner);
+      need.length || make();
+      return {
+        schedule: (b) => {
+          if (!C) { if (dead || !need.every((q) => Hr(s, q))) return; make(); }
+          C.schedule(b);
+        },
+        stop: () => { ((dead = !0), Pcancel(owner), C && C.stop(0.6)); },
+        live: () => (C ? C.live() : 0),
+      };
     }
     return eg(s, x(w), qb[w](s.sampleRate, e + w.length));
   }
@@ -3957,6 +4090,8 @@ async function Kb() {
       paintWords: j,
       paintState: at,
       storageOk: () => xg,
+      get syncNotes() { return Pst.syncNotes; },
+      prep: Pst,
       open: () => m,
     }),
     requestAnimationFrame(() =>
