@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>밤 기차 스터디</title><meta name="claude:search" content="눈 오는 밤 기차 객실 풍경 위에 오늘 날짜와 시계, 큰 글씨 메모장이 떠 있는 공부 화면. 뽀모도로 타이머, 스톱워치, 할 일, 공부 기록, 철길과 눈바람 소리가 있다. Night train study timer, clock and notepad.">
-<!-- 밤 기차 스터디 v10.2 -->
+<!-- 밤 기차 스터디 v11 -->
 <style>@font-face{font-family:'NT Round';font-weight:400 700;font-style:normal;font-display:block;size-adjust:100%;ascent-override:92%;descent-override:23%;line-gap-override:0%;src:url(156d6211bc.woff2) format('woff2')}
 @font-face{font-family:'NT Book';font-weight:400 700;font-style:normal;font-display:block;size-adjust:92%;ascent-override:98%;descent-override:16%;line-gap-override:0%;src:url(f81a6a66cc.woff2) format('woff2')}
 @font-face{font-family:'NT Hand';font-weight:400 700;font-style:normal;font-display:block;size-adjust:126%;ascent-override:80%;descent-override:24%;line-gap-override:0%;src:url(2224fde190.woff2) format('woff2')}
@@ -32,8 +32,8 @@ svg{width:22px;height:22px;flex:none}
 
 /* clock in the sky of the window */
 #clock{text-shadow:0 1px 3px rgba(4,8,20,.9),0 0 12px rgba(4,8,20,.75),0 0 34px rgba(4,8,20,.6);position:fixed;left:50%;top:5vh;transform:translateX(-50%);z-index:3;text-align:center;pointer-events:none;white-space:nowrap;transition:opacity .25s}
-#cT{font:600 clamp(56px,min(6.5vw,11.6vh),250px)/1 var(--serif);letter-spacing:-.01em;font-variant-numeric:lining-nums tabular-nums}
-#cD{font:600 calc(24*var(--k))/1.3 var(--font);margin-top:calc(13*var(--k))}
+#cT{font:600 var(--ct,min(9vw,16vh))/1 var(--serif);letter-spacing:-.01em;font-variant-numeric:lining-nums tabular-nums}
+#cD{font:700 var(--cd,3vw)/1.25 var(--font);margin-top:calc(var(--ct,9vw)*.07)}
 
 /* two lines of letters at the bottom */
 #foot{position:fixed;left:calc(44*var(--k) + env(safe-area-inset-left));right:calc(44*var(--k) + env(safe-area-inset-right));bottom:calc(28*var(--k) + env(safe-area-inset-bottom));z-index:9;display:flex;justify-content:space-between;align-items:baseline;gap:24px;pointer-events:none;font-size:calc(20*var(--k));white-space:nowrap;transition:opacity .3s}
@@ -52,6 +52,7 @@ svg{width:22px;height:22px;flex:none}
 
 /* the six buttons: one gradient, no boxes */
 #dock{position:fixed;left:0;right:0;bottom:0;height:0;z-index:8}
+body:has(#sheet.on) #grad{height:calc(110*var(--k))}
 #grad{position:fixed;left:0;right:0;bottom:0;height:calc(230*var(--k));background:linear-gradient(transparent,rgba(5,9,20,.88));pointer-events:none;transition:opacity .45s}
 #bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16*var(--k) + env(safe-area-inset-bottom));display:flex;gap:calc(8*var(--k));transition:opacity .45s}
 #ui #bar button{width:calc(84*var(--k));min-height:64px;height:calc(84*var(--k));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(7*var(--k));font-size:calc(18*var(--k));line-height:1.2;white-space:nowrap;text-shadow:var(--sh)}
@@ -59,18 +60,24 @@ svg{width:22px;height:22px;flex:none}
 #ui #bar button[aria-expanded=true],#ui #bar button[aria-pressed=true]{color:var(--lamp)}
 body.idle #grad,body.idle #bar{opacity:0}
 body.idle #bar{pointer-events:none}
+#ui #b_lift{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8*var(--k) + env(safe-area-inset-bottom));z-index:9;display:none;align-items:center;gap:8px;min-height:48px;padding:0 20px;font-size:max(16px,calc(18*var(--k)));text-shadow:var(--sh);transition:opacity .45s}
+body.low #ui #b_lift,body.low #b_lift{display:flex}
+body.low.idle #b_lift{opacity:0;pointer-events:none}
+body.low #bar,body.low #foot,body.low #prog,body.low #grad{display:none!important}
+body.low::after{display:none}
+body.cover #b_lift,body.bare #b_lift{display:none!important}
 body.idle #bar button{pointer-events:none}
 body.nobar.idle #foot,body.nobar.idle #prog{opacity:0;visibility:hidden}
 body.nobar.idle #ui #foot button{pointer-events:none}
 body.cover #foot,body.cover #prog,body.cover #dock,body.cover #clock,body.cover #sheet,body.cover #fps,body.bare #foot,body.bare #prog,body.bare #dock,body.bare #clock,body.bare #sheet,body.bare #bHome,body.bare #fps,body.bare #tip{opacity:0!important;visibility:hidden!important;pointer-events:none}
 
 /* memo: letters on the misted pane */
-#sheet{position:fixed;z-index:4;box-sizing:border-box;pointer-events:none;opacity:0;cursor:text}
+#sheet{background:rgba(9,14,27,.6);border-radius:14px;position:fixed;z-index:4;box-sizing:border-box;pointer-events:none;opacity:0;cursor:text}
 #sheet.on{pointer-events:auto}
 #sheet.in{opacity:1;transition:opacity .25s}
-#mHead{position:absolute;left:var(--pad);right:var(--pad);top:calc(var(--pad)*.6);display:flex;justify-content:space-between;gap:12px;font:600 calc(30*var(--k)*var(--hk,1))/1.3 var(--font);white-space:nowrap}
+#mHead{position:absolute;left:var(--pad);right:var(--pad);top:calc(var(--pad)*.5);display:flex;justify-content:space-between;gap:12px;font:700 calc(46*var(--k)*var(--hk,1))/1.25 var(--font);white-space:nowrap}
 #memo,#memoSize{font-family:var(--user);font-weight:700;line-height:1.36;text-align:left;word-break:keep-all;overflow-wrap:anywhere;white-space:pre-wrap;letter-spacing:0;padding:0;margin:0;border:0;box-sizing:border-box;font-variant-numeric:proportional-nums}
-#memo{position:absolute;left:var(--pad);display:block;resize:none;background:transparent;color:var(--ink);border-radius:0;overflow:hidden;caret-color:var(--lamp);text-shadow:0 2px 8px rgba(0,0,0,.5)}
+#memo{position:absolute;left:var(--pad);display:block;resize:none;background:transparent;color:var(--ink);border-radius:0;overflow:hidden;caret-color:var(--lamp);text-shadow:0 1px 3px rgba(0,0,0,.75),0 0 14px rgba(0,0,0,.45)}
 #ui #memo:focus-visible{outline:0}
 #memo::placeholder{color:rgba(249,244,232,.45)}
 #memoSize{position:absolute;left:0;top:0;visibility:hidden;overflow:hidden;height:0;pointer-events:none}
@@ -193,7 +200,7 @@ html[data-face=hand] #memo,html[data-face=hand] #memoSize{letter-spacing:-.06em;
   #foot{left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));gap:14px}
   .fl{gap:9px}
   #bar{bottom:calc(10px + env(safe-area-inset-bottom));gap:2px}
-  #ui #bar button{width:min(62px,calc((100vw - 22px)/6));height:68px;font-size:15px}
+  #ui #bar button{width:min(62px,calc((100vw - 24px)/7));height:68px;font-size:15px}
   #bar svg{width:30px;height:30px}
   #ui .panel{left:0;right:0;transform:none;width:100%;max-width:none;bottom:0;border-radius:14px 14px 0 0;max-height:72vh;max-height:72dvh;z-index:12}
   .panel .body{padding:24px 24px calc(24px + env(safe-area-inset-bottom))}
@@ -234,6 +241,22 @@ body.bare::after,body.nobar.idle::after{display:none}
   #ui #begin{min-height:48px}
   .langs{margin-top:0}
 }
+/* the bottom is small and quiet: the hour and the memo are what is read from afar */
+#ui #foot,#ui #foot button,#ui #foot #b_time,#foot{font-size:max(11.5px,calc(12.5*var(--k)))!important}
+#ui #foot{left:calc(22*var(--k) + env(safe-area-inset-left));right:calc(22*var(--k) + env(safe-area-inset-right));bottom:calc(11*var(--k) + env(safe-area-inset-bottom));opacity:.82}
+#foot i{margin-right:5px}
+#ui #foot button,#ui #foot #b_time{min-height:28px;align-items:center}
+#foot,.fl{align-items:center}
+#bar{gap:2px!important;bottom:calc(4*var(--k) + env(safe-area-inset-bottom))!important}
+#ui #bar button{width:max(46px,calc(52*var(--k)))!important;height:max(44px,calc(50*var(--k)))!important;min-height:44px!important;gap:3px!important;font-size:max(11px,calc(11.5*var(--k)))!important}
+#bar svg{width:max(18px,calc(20*var(--k)));height:max(18px,calc(20*var(--k)))}
+#grad{height:calc(110*var(--k))}
+body::after{height:calc(70*var(--k))!important}
+#ui #b_lift{font-size:max(11px,calc(11.5*var(--k)));min-height:44px;bottom:0}
+#b_lift svg{width:15px;height:15px}
+body:not(.idle) #foot{bottom:calc(11*var(--k) + env(safe-area-inset-bottom))}
+@media (orientation:portrait){body #ui #foot,body:not(.idle) #foot{bottom:calc(58px + env(safe-area-inset-bottom))!important}}
+@media (max-height:520px){body #ui #foot,body:not(.idle) #foot{bottom:calc(8px + env(safe-area-inset-bottom))!important}}
 
 </style></head>
 <body>
@@ -285,45 +308,12 @@ const SCENE = {
   /* small things that move on the cached picture: none in this car */
   sways: {},
   steam: { pos: [-.125, -.232, .775], h: .10, a: .26 },     /* over the poured cup */
-  /* the land outside: three long pictures at 24, 88 and 600 m, seen through the window along the true ray */
+  /* the land outside is drawn by 45_land.js into its own picture; here it is only read (memo: a smaller mip = a misted pane).
+     It holds screen colours, so they are taken back through the tone curve the car is shown with. */
   outside: `
-    uniform sampler2D uL0,uL1,uL2,uL3,uL4,uL5,uL6,uL7,uSt; uniform float uTravel,uStX,uStOn,uRush,uLift;
-    /* uMemo is declared with the pane's own uniforms */
-    /* layer: 0 mountains, 1 village line, 2 near field. One texture read per layer: the tile number picks the picture. */
-    vec2 gEx, gEy;                           /* screen derivatives, taken once, outside any branch */
-    vec3 dec(vec3 c){ vec3 y=c*c*(.8+.2*c); return y/max(vec3(.035),1.-y); }     /* close to pow 2.2, far cheaper */
-    vec4 strip(int layer, vec3 d, float D, float W, float z0, float hh, float v, float off, float cut, float blur){
-      vec2 p=vec2(uCam.x+d.x/d.y*D+uTravel*v, uCam.z+d.z/d.y*D); vec2 u=vec2(p.x/W+off,(p.y-z0)/hh);
-      vec2 dx=gEx*D/vec2(W,hh), dy=gEy*D/vec2(W,hh);
-      dx*=1.+blur*uRush;                       /* speed blur along the track, through the mip chain */
-      if(u.y>.998) return vec4(0.);
-      float n=floor(u.x-cut); vec2 q=vec2(fract(u.x),max(u.y,.004)); vec4 c;
-      if(layer==0) c=textureGrad(uL0,q,dx,dy);
-      else if(layer==1){ float m=mod(n,5.);                      /* village once in five tiles; three forests between, never the same twice running: A B C A C B */
-        if(m<.5) c=textureGrad(uL1,q,dx,dy); else if(m<1.5||abs(m-4.)<.5) c=textureGrad(uL3,q,dx,dy); else if(m<2.5||m>5.5) c=textureGrad(uL5,q,dx,dy); else c=textureGrad(uL7,q,dx,dy); }
-      else { float m=mod(n,3.);
-        if(m<.5) c=textureGrad(uL2,q,dx,dy); else if(m<1.5) c=textureGrad(uL4,q,dx,dy); else c=textureGrad(uL6,q,dx,dy); }
-      if(c.a<.004) return vec4(0.); return vec4(dec(c.rgb/c.a)*c.a,c.a); }
-    vec3 land(vec3 d){                                  /* front to back: what is hidden is never read */
-      d.z+=d.y*uLift;                                   /* the land sits in the middle of the pane from every seat */
-      vec2 e=d.xz/d.y; gEx=dFdx(e)*(1.+6.*uMemo); gEy=dFdy(e)*(1.+6.*uMemo);   /* memo: smaller mips = a misted pane, no extra reads */ vec3 o=vec3(0.); float T=1.;
-      if(uStOn>.5){                                        /* the station: one picture, 42 m wide at 21 m, centred on the window when uStX is 0 */
-        vec2 su=vec2(((e.x+uCam.x/(.02-uCam.y))*21.-uStX)/42.+.5,(uCam.z+e.y*21.+4.4)/10.5);   /* set .9 m low: the roof shows, less of the platform wall */
-        vec2 gx=gEx*21./vec2(42.,10.5), gy=gEy*21./vec2(42.,10.5);
-        if(su.x>0.&&su.x<1.&&su.y<.998){ vec4 t=textureGrad(uSt,vec2(su.x,max(su.y,.004)),gx,gy);
-          if(t.a>.004){ vec3 y=dec(t.rgb/t.a); float g=max(0.,y.r-y.b*1.05);
-            float lum=dot(y,vec3(.2126,.7152,.0722));          /* shadows lifted so boards read; snow stays at the field's .34 */
-            vec3 col=mix(y*(.34+.8*exp(-lum/.06)),y/(1.+1.1*y)*vec3(1.,.82,.60),smoothstep(.15,.9,g));   /* panes held below clipping */
-            float a=t.a*smoothstep(0.,.02,su.x)*smoothstep(1.,.98,su.x); o=col*a; T=1.-a; } } }
-      if(T<.004) return o;
-      vec4 n=strip(2,d,30.,64.,-7.0,13.44,5.76,0.,0.,.3); o+=T*n.rgb*.34; T*=1.-n.a; if(T<.004) return o;
-      vec4 v=strip(1,d,108.,170.,-24.5,40.8,5.4,.5,0.,0.); float g=max(0.,v.r*1.15-v.b*.82); o+=T*(v.rgb*.46*mix(vec3(1.),vec3(1.05,.70,.34),smoothstep(.15,1.2,g))+vec3(1.,.62,.26)*min(g,.6)*.55); T*=1.-v.a; if(T<.004) return o;
-      float hz=(e.y+.03)*16.; o+=T*vec3(.020,.040,.085)*exp(-hz*hz);
-      vec4 f=strip(0,d,600.,1000.,-30.,160.,4.32,0.,0.,0.); o+=T*(f.rgb*.34+vec3(.020,.045,.105)*.62*f.a); T*=1.-f.a; if(T<.004) return o;
-      vec3 s=mix(vec3(.030,.072,.170),vec3(.004,.013,.046),smoothstep(-.02,.42,e.y));
-      vec2 sp=e*vec2(210.,210.); vec2 id=floor(sp); float h=hash(id); if(h>.985&&e.y>.05){ vec2 q=fract(sp)-.5-(vec2(hash(id+3.),hash(id+9.))-.5)*.6; s+=vec3(.55,.65,.9)*exp(-dot(q,q)*60.)*(h-.985)*60.*smoothstep(.05,.2,e.y); }
-      s=o+T*s;
-      return s; }`,
+    uniform sampler2D uOut; uniform vec4 uOutR; uniform vec2 uOutShake;
+    vec3 untone(vec3 t){ vec3 y=min(pow(t,vec3(2.2)),vec3(.96)); vec3 A=2.43*y-2.51, B=.59*y-.03, C=.14*y; return (-B-sqrt(max(B*B-4.*A*C,0.)))/(2.*A); }
+    vec3 land(vec2 u){ vec2 p=(u-uOutR.xy)*uOutR.zw+uOutShake; vec3 t=textureLod(uOut,p,uMemo*2.2).rgb; return untone(t*(1.48-.48*t)); }   /* exposure: the land lifted, lamps and windows left where they are */`,
   /* frost creeping in from the corners of the pane: does not move, so it is baked into the cache */
   frost: `
     float frost(vec3 d){
@@ -332,7 +322,7 @@ const SCENE = {
       if(k0>.50){ float k=smoothstep(.72,1.12,k0+.34*fbm(P.xz*17.)-.12)*smoothstep(1.1,.2,w.y); if(k>.002) return k*(.35+.65*fbm(P.xz*vec2(60.,46.)))*.55; }
       return 0.; }`,
   makeParticles() {                                       /* snow beside the train */
-    const o = [], r = mulberry(7); for (let i = 0; i < 520; i++) { const y = .5 + 9.5 * Math.pow(r(), 1.15); o.push(r() * 18, y, r() * 7, r(), r(), .010 + .012 * r(), r(), 1); } return o; },
+    const o = [], r = mulberry(7); for (let i = 0; i < 380; i++) { const y = .5 + 9.5 * Math.pow(r(), 1.15); o.push(r() * 18, y, r() * 7, r(), r(), .010 + .012 * r(), r(), 1); } return o; },
   particles: `float sp=mix(3.2,2.0,a.w); float x=mod(a.x-uSpeed*(sp+.25)*1.8,18.)-9.; float z=4.2-mod(a.z+uT*(.55+.35*b.x),7.); x+=.10*sin(uT*.9+a.w*40.); P0=vec3(x,a.y,z); P1=P0+mix(vec3(.004,0,.011),vec3(.028,0,.012),uRun); w=b.y*1.35; vA=.55+.45*b.z;`,
 };
 SCENE.pics = {
@@ -342,17 +332,415 @@ SCENE.pics = {
   table: {"base": "7f45a156e6.webp", "room": "114636320f.webp", "aux": "c86ea7b2a6.webp", "depth": "9de8054143.png", "hmax": 1.0839},
   berth: {"base": "47553b2aac.webp", "room": "259ae0b559.webp", "aux": "fc8a3ff926.webp", "depth": "eebc2e257e.png", "hmax": 1.4593}
 };
-SCENE.layers = [
-"369bd8bc96.webp",
-"3e572db87f.webp",
-"310a982934.webp",
-"d4cce1cae8.webp",
-"167c63d5a0.webp",
-"4e7c9f7f9a.webp",
-"d5bdcfd466.webp",
-"ff75d7c4cc.webp"
-];
-SCENE.station = "acb69e8417.webp";
+SCENE.land = {"sprites":{"minka1":{"W":19.185,"H":8.148,"foot":0.45,"uv":[0.31689,0.08691,0.12646,0.10742]},"minka2":{"W":18.185,"H":8.37,"foot":0.45,"uv":[0.68213,0.13281,0.11987,0.11035]},"minka3":{"W":19.519,"H":8.0,"foot":0.45,"uv":[0.11377,0.0791,0.12866,0.10547]},"house1":{"W":16.103,"H":8.655,"foot":0.45,"uv":[0.56299,0.12109,0.11401,0.12256]},"house2":{"W":14.966,"H":8.69,"foot":0.45,"uv":[0.00244,0.13525,0.10596,0.12305]},"gassho":{"W":15.741,"H":11.074,"foot":0.45,"uv":[0.62158,0.25342,0.10376,0.146]},"gassho2":{"W":16.333,"H":11.519,"foot":0.45,"uv":[0.65283,0.40918,0.10767,0.15186]},"kura":{"W":10.897,"H":8.0,"foot":0.45,"uv":[0.92041,0.13867,0.07715,0.11328]},"barn":{"W":14.214,"H":6.179,"foot":0.45,"uv":[0.80713,0.15869,0.09717,0.08447]},"greenhouse":{"W":14.536,"H":3.5,"foot":0.45,"uv":[0.44971,0.15527,0.09937,0.04785]},"sugi1":{"W":10.167,"H":19.5,"foot":0.45,"uv":[0.77393,0.7666,0.05957,0.22852]},"sugi2":{"W":8.381,"H":24.476,"foot":0.45,"uv":[0.45361,0.74414,0.04297,0.25098]},"sugi3":{"W":6.577,"H":15.462,"foot":0.45,"uv":[0.83838,0.57812,0.04175,0.19629]},"sugi4":{"W":10.182,"H":21.455,"foot":0.45,"uv":[0.71338,0.76465,0.05469,0.23047]},"sugi5":{"W":6.296,"H":14.444,"foot":0.45,"uv":[0.88525,0.58398,0.0415,0.19043]},"sugiclump1":{"W":40.941,"H":19.588,"foot":0.45,"uv":[0.1001,0.50244,0.16992,0.1626]},"sugiclump2":{"W":47.125,"H":18.625,"foot":0.45,"uv":[0.73096,0.25293,0.18408,0.14551]},"sugiclump3":{"W":32.889,"H":21.889,"foot":0.45,"uv":[0.50244,0.55566,0.14453,0.19238]},"zoki1":{"W":8.061,"H":9.091,"foot":0.45,"uv":[0.1001,0.34619,0.06494,0.14648]},"zoki2":{"W":7.121,"H":8.879,"foot":0.45,"uv":[0.17041,0.34961,0.05737,0.14307]},"zoki3":{"W":8.167,"H":12.567,"foot":0.45,"uv":[0.93213,0.59033,0.05981,0.18408]},"kaki":{"W":6.13,"H":6.087,"foot":0.45,"uv":[0.92041,0.26172,0.06885,0.13672]},"bamboo1":{"W":20.679,"H":10.429,"foot":0.45,"uv":[0.17041,0.19434,0.14136,0.14258]},"bamboo2":{"W":17.786,"H":9.714,"foot":0.45,"uv":[0.31689,0.2041,0.12158,0.13281]},"shrine":{"W":16.828,"H":14.897,"foot":0.45,"uv":[0.83838,0.78418,0.11914,0.21094]},"jizo":{"W":3.956,"H":2.822,"foot":0.45,"uv":[0.00244,0.26807,0.08691,0.12402]},"postvend":{"W":5.256,"H":3.038,"foot":0.45,"uv":[0.50244,0.75781,0.20532,0.2373]},"busstop":{"W":7.435,"H":4.097,"foot":0.45,"uv":[0.44385,0.21289,0.11255,0.12402]},"fumikiri":{"W":12.964,"H":5.964,"foot":0.432,"uv":[0.1001,0.6748,0.34814,0.32031]},"lamp":{"W":6.403,"H":6.081,"foot":0.45,"uv":[0.71338,0.5708,0.09692,0.18408]},"pole_near":{"W":3.065,"H":9.798,"foot":0.426,"uv":[0.00244,0.40186,0.09277,0.59326]},"pole_far":{"W":2.778,"H":9.222,"foot":0.45,"uv":[0.65283,0.58594,0.02441,0.16211]},"susuki1":{"W":4.679,"H":2.343,"foot":0.436,"uv":[0.27588,0.50488,0.15991,0.16016]},"susuki2":{"W":4.55,"H":2.343,"foot":0.436,"uv":[0.81689,0.4082,0.15552,0.16016]},"fence":{"W":12.429,"H":2.714,"foot":0.432,"uv":[0.27588,0.34668,0.33984,0.14844]},"bank1":{"W":7.423,"H":1.596,"foot":0.431,"uv":[0.44971,0.10498,0.09424,0.04053]},"bank2":{"W":9.917,"H":1.604,"foot":0.45,"uv":[0.68213,0.08545,0.11621,0.0376]},"bank3":{"W":5.571,"H":1.607,"foot":0.432,"uv":[0.80713,0.10498,0.07617,0.04395]}},"gmean":0.8064,"grade":[0.37,0.46,0.585],"glowK":1.5};
+SCENE.land.atlas = "571ea3458d.webp";
+SCENE.land.glow = "807b45e1bf.webp";
+SCENE.land.ground = "75aa183bd2.webp";
+SCENE.land.ridge1 = "29d81903ae.webp";
+SCENE.land.ridge2 = "9f9e1323b1.webp";
+SCENE.land.mount = "aa1b7d995f.webp";
+SCENE.land.station = "acb69e8417.webp";
+
+/* v11 land: everything outside is drawn with real depth into its own picture (the size of the window on screen),
+   which the car's shader only reads. Metres: X along the track, D away from the window, h above the rice field.
+   Eye height E = 5 (on the bank). One distance per thing, so parallax is right by construction. */
+function createLand(gl, S, program, mulberry) {
+  const E = 5, SPEED = 9, WIRE_D = 13, POLE_GAP = 45, L = S.land;
+  const HOR = [36 / 255, 52 / 255, 76 / 255];
+  const FOG = `float fogAt(float D){ return D<60.? .05*clamp((D-25.)/35.,0.,1.) : D<250.? mix(.05,.34,(D-60.)/190.) : D<700.? mix(.34,.64,(D-250.)/450.) : mix(.64,.80,clamp((D-700.)/800.,0.,1.)); }
+    const vec3 HOR=vec3(${HOR.map(v => v.toFixed(4)).join()});`;
+  const VIEW = `uniform vec3 uCam, uR, uU, uF; uniform vec2 uTan; uniform vec4 uRect; uniform float uLift;`;
+  const FULL = `in vec2 q; out vec2 vN; void main(){ vN=q*.5+.5; gl_Position=vec4(q,0,1); }`;
+  const EPIX = `${VIEW}
+    vec2 eOf(vec2 v){ vec2 n=(uRect.xy+v*uRect.zw)*2.-1.; vec3 d=uF+uR*n.x*uTan.x+uU*n.y*uTan.y; float y=max(d.y,.02); return vec2(d.x/y, d.z/y+uLift); }`;
+
+  /* ---- sky, mountain, ridges, snow field ---- */
+  const back = program(FULL, `in vec2 vN; out vec4 o; ${EPIX} ${FOG}
+    uniform sampler2D uGround, uRidge1, uRidge2, uMount; uniform float uTr, uGm, uMx; uniform vec4 uBand[6]; uniform sampler2D uNoise;
+    float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+    float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return textureLod(uNoise,(i+f+.5)/256.,0.).r; }
+    vec4 ridge(sampler2D t, vec2 e, float R, float Wm, float Hm, float off){
+      vec2 uv=vec2((uCam.x+e.x*R+uTr)/Wm+off, (E_+e.y*R)/Hm); vec4 c=texture(t,uv); return c*step(uv.y,.999)*step(0.,uv.y); }
+    /* a raised bank between paddies: s = signed distance (m) across it, w = one pixel in the same direction */
+    vec2 bund(float s, float w){ float k=clamp(1.5/(w+.001),0.,1.), a=max(.45,w*.8);
+      return k*vec2(1.-smoothstep(0.,a,abs(s+a*.8)), 1.-smoothstep(0.,a,abs(s-a*.8))); }
+    void main(){
+      vec2 e=eOf(vN);
+      float dn=max(-e.y,.0016), D=E_/dn, X=uCam.x+e.x*D+uTr;
+      vec2 g=vec2(X,D);
+      vec2 gx=dFdx(g), gy=dFdy(g); float wx=abs(gx.x)+abs(gy.x), wd=abs(gx.y)+abs(gy.y), ey=fwidth(e.y);
+      vec3 c=HOR;
+      if(e.y>-.004){
+      float yy=max(e.y,0.);
+      vec3 sky=mix(HOR*1.16, vec3(11,22,38)/255., smoothstep(0.,.22,yy));
+      vec2 cp=vec2(e.x*3.2+uTr/5200., yy*15.);                       /* low snow cloud, barely there */
+      float cl=vnoise(cp)*.6+vnoise(cp*2.7+5.)*.3+vnoise(cp*6.1)*.1;
+      c=sky*(.90+.20*cl);
+      vec2 mu=vec2((e.x-uMx)/.46+.5, (e.y+.004)/.115);
+      vec4 m=texture(uMount,clamp(mu,0.,1.))*step(0.,mu.x)*step(mu.x,1.)*step(mu.y,1.)*step(0.,mu.y);
+      c=c*(1.-m.a)+mix(m.rgb*vec3(.34,.43,.55), HOR*m.a, .50);
+      vec4 r2=ridge(uRidge2,e,3000.,2100.,250.,.37); c=c*(1.-r2.a)+mix(r2.rgb*vec3(.31,.39,.50), HOR*1.04*r2.a, .62);
+      c=mix(c, HOR*1.08, .45*exp(-yy*yy*2600.)*step(0.,e.y));
+      vec4 r1=ridge(uRidge1,e,1200.,800.,88.,0.); c=c*(1.-r1.a)+mix(r1.rgb*vec3(.31,.39,.50), HOR*r1.a, .48);
+      }
+      /* the field */
+      if(e.y<-.0012){
+      vec3 tg=textureGrad(uGround, g/40., gx/40., gy/40.).rgb;
+      vec3 tg2=textureGrad(uGround, g.yx/173.+.31, gx.yx/173., gy.yx/173.).rgb;
+      float big=vnoise(g/vec2(61.,47.))*.65+vnoise(g/vec2(19.,13.))*.35;
+      vec3 snow=mix(vec3(45,59,79), vec3(61,75,97), big)/255.;
+      snow*=1.+(dot(tg,vec3(.333))-uGm)*1.15+(dot(tg2,vec3(.333))-uGm)*.7;
+      snow*=.95+.10*vnoise(g/vec2(9.,3.5))*clamp(1.6/(wd+.001),0.,1.)+.05*(1.-clamp(1.6/(wd+.001),0.,1.));
+      float X0=X+7.*vnoise(vec2(floor((D+11.)/50.),3.));            /* paddies are not one grid */
+      vec2 cell=floor(vec2(X0/34.,(D+11.)/50.));
+      snow*=.94+.12*hash(mod(cell,64.));
+      vec2 bx=bund(mod(X0+17.,34.)-17.+1.2*(vnoise(vec2(D/9.,cell.x))-.5), wx)*(.25+.55*vnoise(vec2(D/13.,cell.x+3.))),
+           bd=bund(mod(D+11.+25.,50.)-25.+1.5*(vnoise(vec2(X/11.,cell.y))-.5), wd)*(.45+.65*vnoise(vec2(X/17.,cell.y+7.)));
+      snow+=vec3(.038,.048,.062)*(bx.x*.8+bd.y); snow-=vec3(.050,.062,.078)*(bx.y*.7+bd.x*.9);
+      float near_=clamp(1.6/(wd+.001),0.,1.);
+      if(D<260.){
+      /* broad soft drifts: lit where they rise toward the sky, shaded behind */
+      vec2 dg=g/vec2(23.,8.); float h0=vnoise(dg)+.45*vnoise(dg*2.3+3.), h1=vnoise(dg+vec2(.08,.42))+.45*vnoise((dg+vec2(.08,.42))*2.3+3.);
+      snow*=1.+(h0-h1)*.20*clamp(4./(wd+.001),0.,1.);
+      /* cut rice stalks, only in some paddies, uneven and faint */
+      float some=step(.68,hash(mod(cell,64.)+9.));
+      float patchy=some*smoothstep(.55,.80,vnoise(g/vec2(9.,6.)+4.))*smoothstep(25.,38.,D);
+      if(patchy>0.&&wx<.4){ vec2 sg=g/vec2(.8,1.1)+vec2(vnoise(g/3.1),vnoise(g/2.7+5.))*1.6, id=floor(sg), f=fract(sg)-.5-(vec2(hash(id),hash(id+17.))-.5)*.8;
+        float dot_=1.-smoothstep(.4,1.,length(f*vec2(.8,1.1)/vec2(.09+wx+.08*hash(id+2.),.16+wd*.5)));
+        snow*=1.-.14*dot_*patchy*step(.55,hash(id+5.))*clamp(1.-wx*2.5,0.,1.); }
+      /* a walked trail wandering off across some paddies */
+      if(hash(mod(cell,64.)+23.)>.72){ float tx=mod(X0,34.)-(7.+20.*hash(mod(cell,64.)+4.))-2.2*sin(D*.11+cell.x)-.7*sin(D*.37);
+        float st=abs(fract(D/.75)-.5), side=tx-.16*sign(fract(D/1.5)-.5);
+        float mark=(1.-smoothstep(.12,.20+wx,abs(side)))*mix(.6,1.-smoothstep(.22,.38,st),near_);
+        snow*=1.-.17*mark*clamp(.45/(wx+.001),0.,1.); }
+      /* tyre tracks along the farm lane beside every third bank */
+      if(mod(cell.y,3.)<.5){ float lane=mod(D+11.,50.)-6.; float rut=1.-smoothstep(.18,.30+wd,abs(abs(lane)-.75)); snow*=1.-.14*rut*clamp(1.2/(wd+.001),0.,1.); }
+      }
+      float water=0.;
+      for(int i=0;i<6;i++){ vec4 b=uBand[i]; if(b.z<.5) continue; float x=X-uTr-b.x;
+        if(b.z<1.5){ float a=abs(x)-b.y; if(a<wx*2.+3.){ float on=clamp(.5-a/max(wx,.1),0.,1.)*clamp(b.y*2./wx,0.,1.);
+              float rut=1.-smoothstep(.25,.55+wx,abs(abs(x)-.9));
+              snow=mix(snow, snow*.90-vec3(.008)*rut*4., on); snow+=vec3(.028,.034,.046)*(1.-smoothstep(0.,.9+wx,abs(a-.6)))*clamp(2./wx,0.,1.); } }
+        else if(b.z<2.5){ float c0=x-9.*sin(D*.021+b.w)-4.*sin(D*.067+b.w*3.); float a=abs(c0)-b.y;
+              water=max(water,clamp(.5-a/max(wx+2.5,.5),0.,1.)*(.55+.45*smoothstep(30.,70.,D)));
+              snow*=1.+.22*(1.-smoothstep(0.,5.+wx,abs(a-3.))); }
+        else { float a=abs(D-b.w)-2.2; if(x>0.&&x<b.y){ float on=clamp(.5-a/max(wd,.1),0.,1.)*clamp(5./wd,0.,1.)*smoothstep(0.,20.,x)*smoothstep(b.y,b.y-20.,x); snow=mix(snow,snow*.76,on); } } }
+      if(water>0.){ vec3 wc=vec3(22,33,52)/255.+vec3(.03,.045,.065)*smoothstep(.55,.95,vnoise(vec2(X*.45,D*.09)))*clamp(3./(wd+.1),0.,1.); snow=mix(snow,wc,water); }
+      snow*=(.86+.14*smoothstep(25.,60.,D))*(1.+.17*smoothstep(35.,95.,D)*(1.-.75*smoothstep(160.,520.,D)));
+      snow=mix(snow,HOR*.96,fogAt(D));
+      float gk=clamp((-e.y-.0016)/max(ey,1e-5)+.5,0.,1.)*step(e.y,-.0016);
+      c=mix(c,snow,gk);
+      }
+      o=vec4(c+(hash(gl_FragCoord.xy*.731)-.5)/255.,1);
+    }`.replace(/E_/g, E.toFixed(1)));
+
+  /* ---- things standing on the field: one instanced draw, far to near ---- */
+  const bill = program(`in vec2 q; in vec4 a0; in vec4 a1; in vec4 a2;
+    out vec2 vL; flat out vec4 vUv; flat out vec4 vP; ${VIEW}
+    void main(){
+      float W=a1.x, H=a1.y, blur=a1.z; vec2 t=q*.5+.5;
+      float x=a0.x+q.x*(W*.5+blur*.5), h=a0.z+t.y*H;
+      vL=vec2((q.x*(W*.5+blur*.5))/W+.5, t.y); vUv=a2; vP=vec4(a0.y, a0.w, blur/W, a1.w);
+      vec3 d=vec3((x-uCam.x)/a0.y, 1., (h-${E.toFixed(1)})/a0.y-uLift);
+      float z=dot(d,uF), u=(dot(d,uR)/uTan.x+z)*.5, v=(dot(d,uU)/uTan.y+z)*.5;
+      gl_Position=vec4((u-uRect.x*z)/uRect.z*2.-z, (v-uRect.y*z)/uRect.w*2.-z, 0., z);
+    }`, `in vec2 vL; flat in vec4 vUv; flat in vec4 vP; out vec4 o; uniform sampler2D uAtlas, uGlow; ${FOG}
+    uniform vec3 uGrade; uniform float uGlowK;
+    void main(){
+      float D=vP.x, mode=vP.y, on=1.; if(mode>7.5){ mode-=8.; on=.42; } if(mode>3.5){ mode-=4.; on=0.; }
+      if(mode>1.5){ vec2 r=vL*2.-1.; float a=max(0.,1.-dot(r,r)); a*=a*(1.-fogAt(D)*.6)*(mode>2.5?.34:1.); o=vec4(vec3(1.,.74,.42)*a*(mode>2.5?1.:.55), mode>2.5?0.:a*.25); return; }
+      vec2 l=vL; if(mode>.5) l.x=1.-l.x;
+      vec2 sz=vec2(vUv.z,vUv.w);
+      vec2 uv=vec2(vUv.x+l.x*sz.x, vUv.y+l.y*sz.y);
+      vec2 dx=dFdx(uv), dy=dFdy(uv);
+      vec4 c; float g;
+      if(vP.z>0.){ c=vec4(0.); g=0.;                                   /* passing fast: five taps along the track */
+        for(int i=0;i<5;i++){ float lx=l.x+(float(i)-2.)*.25*vP.z*(mode>.5?-1.:1.);
+          if(lx>=0.&&lx<=1.){ vec2 p=vec2(vUv.x+lx*sz.x,uv.y); c+=textureGrad(uAtlas,p,dx,dy); g+=textureGrad(uGlow,p,dx,dy).r; } }
+        c*=.2; g*=.2; }
+      else { float in_=step(0.,l.x)*step(l.x,1.); c=textureGrad(uAtlas,uv,dx,dy)*in_; g=textureGrad(uGlow,uv,dx,dy).r*in_; }
+      float halo=on>0.?textureGrad(uGlow,uv,dx*9.,dy*9.).r*on:0.; g*=on;
+      if(c.a<.004&&g<.004&&halo<.01) discard;
+      float f=fogAt(D);
+      /* the atlas is in daylight colours: taken into the night here, but not where a lamp or a window lights it */
+      float lit=clamp((g-.12)/.6,0.,1.);
+      vec3 col=mix(c.rgb*uGrade*vP.w, c.rgb, lit);
+      col=mix(col, HOR*c.a, f*(1.-.5*lit));
+      col+=vec3(1.,.72,.38)*(g*mix(.34,.38,c.a)+halo*.24)*uGlowK*(1.-f*.5);
+      o=vec4(col,c.a);
+    }`);
+
+  /* ---- the station: the old render, 24 m of it at 12 m ---- */
+  const stop = program(`in vec2 q; out vec2 vL; uniform float uX; ${VIEW}
+    void main(){ vL=q*.5+.5; vec3 d=vec3((uX+q.x*12.-uCam.x)/12., 1., (1.63+vL.y*6.-${E.toFixed(1)})/12.-uLift);
+      float z=dot(d,uF), u=(dot(d,uR)/uTan.x+z)*.5, v=(dot(d,uU)/uTan.y+z)*.5;
+      gl_Position=vec4((u-uRect.x*z)/uRect.z*2.-z, (v-uRect.y*z)/uRect.w*2.-z, 0., z); }`,
+    `in vec2 vL; out vec4 o; uniform sampler2D uTex;
+    void main(){ vec4 t=texture(uTex,vec2(vL.x,max(vL.y,.004))); if(t.a<.004) discard; vec3 c=t.rgb/t.a;
+      float warm=smoothstep(.12,.55,c.r-c.b);
+      float l=dot(c,vec3(.3,.6,.1)), sign_=max(smoothstep(.60,.78,l),smoothstep(.10,.22,c.g-c.r));
+      vec3 cold=mix(vec3(l),c,.52)*vec3(.70,.73,.78);
+      c=mix(mix(cold,c*.86,sign_), c*vec3(.98,.92,.84), warm);
+      float a=t.a*smoothstep(0.,.06,vL.x)*smoothstep(1.,.94,vL.x); o=vec4(c*a,a); }`);
+
+  const STRIP = `in vec2 q; out vec2 vW; uniform vec4 uStrip; uniform float uD; ${VIEW}
+    void main(){ vW=vec2(mix(uStrip.x,uStrip.y,q.x*.5+.5), mix(uStrip.z,uStrip.w,q.y*.5+.5));
+      vec3 d=vec3((vW.x-uCam.x)/uD, 1., (vW.y-${E.toFixed(1)})/uD-uLift);
+      float z=dot(d,uF), u=(dot(d,uR)/uTan.x+z)*.5, v=(dot(d,uU)/uTan.y+z)*.5;
+      gl_Position=vec4((u-uRect.x*z)/uRect.z*2.-z, (v-uRect.y*z)/uRect.w*2.-z, 0., z); }`;
+
+  /* ---- wires between the near poles: a sag per span, thinner than a pixel stays faint ---- */
+  const shoulder = program(STRIP, `in vec2 vW; out vec4 o; uniform float uTr, uSt, uStOn, uRun;
+    float hash(float n){ return fract(sin(n*127.1)*43758.5453); }
+    float n1(float x){ float i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(hash(mod(i,512.)),hash(mod(i+1.,512.)),f); }
+    float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); float a=mod(i.x,512.)+i.y*57.; float b=mod(i.x+1.,512.)+i.y*57.; return mix(mix(hash(a),hash(b),f.x),mix(hash(a+57.),hash(b+57.),f.x),f.y); }
+    void main(){ float x=vW.x, h=vW.y, X=x+uTr, px=fwidth(h);
+      float here=smoothstep(.30,.55,n1(X/48.));
+      float top=2.55+here*(.78+.34*n1(X/7.3)+.16*n1(X/2.1)+.05*n1(X*1.4)*(1.-uRun));
+      if(uStOn>.5) top-=1.5*(1.-smoothstep(45.,65.,abs(x-uSt)));
+      float a=clamp((top-h)/max(px*1.5,.02+.035*uRun)+.5,0.,1.); if(a<.004) discard;
+      float d=top-h;
+      float streak=n2(vec2(X/(.5+3.*uRun), h*11.));
+      vec3 c=mix(vec3(52,66,89), vec3(27,38,57), smoothstep(.03,.55,d))/255.;
+      c*=.90+.20*streak; c+=vec3(.035,.045,.06)*(1.-smoothstep(0.,.11,d));
+      o=vec4(c*a,a); }`);
+
+  const wire = program(STRIP, `in vec2 vW; out vec4 o; uniform float uTr, uSt, uStOn;
+    void main(){ float x=vW.x, h=vW.y;
+      if(uStOn>.5 && abs(x-uSt)<60.) discard;
+      float s=fract((x+uTr)/${POLE_GAP.toFixed(1)}), sag=4.*s*(1.-s), px=fwidth(h);
+      float a=0.; vec2 H=vec2(6.62-.62*sag, 6.18-.70*sag);
+      a+=clamp(1.-abs(h-H.x)/max(px,.012),0.,1.)*min(1.,.024/px);
+      a+=clamp(1.-abs(h-H.y)/max(px,.012),0.,1.)*min(1.,.020/px);
+      a=min(a,1.)*.85; if(a<.004) discard; o=vec4(vec3(8,13,22)/255.*a,a); }`);
+
+  const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const vaoQ = gl.createVertexArray(); gl.bindVertexArray(vaoQ); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const MAX = 260, inst = new Float32Array(MAX * 12), instBuf = gl.createBuffer(), vaoB = gl.createVertexArray();
+  gl.bindVertexArray(vaoB); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, instBuf); gl.bufferData(gl.ARRAY_BUFFER, inst.byteLength, gl.DYNAMIC_DRAW);
+  const locs = ['a0', 'a1', 'a2'].map(n => gl.getAttribLocation(bill.p, n));
+  locs.forEach((l, i) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(l, 1); });
+  gl.bindVertexArray(null);
+
+  /* ---- what there is to stand on the field (names from the atlas) ---- */
+  const groups = {};
+  const pick = re => Object.keys(L.sprites).filter(n => re.test(n));
+  for (const [k, re] of Object.entries({
+    minka: /^minka/i, modern: /^(house|modern|kawara)/i, gassho: /^gassho/i, kura: /^kura/i, barn: /^(barn|shed|vinyl|greenhouse|naya)/i,
+    sugi: /^(sugi|cedar)_?\d*$/i, clump: /^(sugi_?(clump|group|block|cluster)|cedar_?(clump|group)|clump)/i, tree: /^(tree|zoki|winter|bare)/i, kaki: /^(kaki|persimmon)/i,
+    bamboo: /^(bamboo|take)/i, torii: /^(torii|shrine)/i, jizo: /^jizo/i, post: /^(mailbox|post|vending|jihan)/i, shelter: /^(shelter|bus)/i, crossing: /^(crossing|fumikiri)/i,
+    lamp: /^(lamp|streetlamp|street_light|gaito)/i, polenear: /^(pole_?near|nearpole|pole_?1)/i, polefar: /^(pole_?far|farpole|pole_?2)/i, susuki: /^(susuki|pampas)/i, fence: /^(fence|snowfence)/i, bush: /^(bush|shrub|berm|bank|mound|drift)/i,
+  })) groups[k] = pick(re);
+  const missing = Object.keys(groups).filter(k => !groups[k].length);
+  groups.house = [...groups.minka, ...groups.modern, ...groups.minka, ...groups.gassho];
+
+  /* ---- the line: stretches of 250-700 m, each with its own kind of country; seeded, never the same twice ---- */
+  const KINDS = [['fields', 30], ['houses', 20], ['forest', 15], ['village', 13], ['river', 8], ['crossing', 8], ['bamboo', 6]];
+  const segs = [], starts = [-2800], built = [], dwellings = [...groups.minka, ...groups.modern, ...groups.gassho];
+  const near = (n, x, d) => { for (let i = built.length - 1; i >= 0; i--) if (built[i].n === n && Math.abs(built[i].x - x) < d) return true; return false; };
+  let nextShrine = 100;
+  function segment(i) {
+    while (segs.length <= i) {
+      const k = segs.length, r = mulberry(1009 + k * 7919), prev = k ? segs[k - 1].kind : '';
+      let kind; do { let t = r() * 100; kind = KINDS.find(x => (t -= x[1]) < 0)[0]; } while (kind === prev);
+      if (starts[k] < 120 && starts[k] + 500 > 0) kind = k % 2 ? 'houses' : 'village';          /* something to see at boarding */
+      if (starts[k] >= nextShrine) { kind = 'shrine'; nextShrine = starts[k] + 2000; }
+      const len = kind === 'river' ? 250 + 150 * r() : kind === 'village' ? 350 + 250 * r() : kind === 'fields' ? 250 + 250 * r() : 260 + 300 * r();
+      starts[k + 1] = starts[k] + len; segs.push({ kind, x0: starts[k], len, seed: 77 + k * 104729, objs: null, bands: [] });
+    }
+    return segs[i];
+  }
+  function fill(s) {
+    if (s.objs) return s;
+    const r = mulberry(s.seed), o = s.objs = [], { x0, len } = s, B = s.bands = [];
+    const rr = (a, b) => a + (b - a) * r();
+    const add = (grp, x, D, opt = {}) => {
+      let list = groups[grp]; if (!list || !list.length) return;
+      const dwell = grp === 'house' || grp === 'gassho', out = grp === 'barn' || grp === 'kura';
+      const flip = opt.noflip ? 0 : r() < .5 ? 1 : 0;
+      /* no house twice (mirrored counts as another) within 400 m; one of each outbuilding within 250 m */
+      if (dwell) list = dwellings.filter(n => !near(n + flip, x, 400));
+      else if (out) list = list.filter(n => !near(n, x, 250));
+      if (!list.length) return;
+      const n = list[r() * list.length | 0], a = L.sprites[n], k = (opt.k || 1) * rr(.9, 1.1);
+      if (dwell || out) built.push({ n: dwell ? n + flip : n, x });
+      const lit = !dwell || r() < .6;
+      const it = { x, D, W: a.W * k, H: a.H * k, b: -a.foot * k + (opt.lift || 0), uv: a.uv, flip: flip + (grp === 'torii' ? 8 : lit && /^(minka|house|gassho|shrine|jizo|postvend|busstop|lamp)/i.test(n) ? 0 : 4), dim: opt.dim || 1, grp };
+      if (dwell && lit) o.push({ x: x + rr(-2, 2), D: D - .2, W: it.W * 1.15, H: 1.9, b: -1.05, uv: a.uv, flip: 3, dim: 1, grp });
+      if (grp === 'lamp') o.push({ x: x + (flip ? -.39 : .39) * k, D: D - .1, W: 2.6 * k, H: 2.6 * k, b: 5.04 * k - 1.3 * k, uv: a.uv, flip: 2, dim: 1, grp });
+      o.push(it);          /* the soft shade each stands in is part of its picture */
+    };
+    const home = (x, D) => { const had = o.length; add('house', x, D, {}); if (o.length === had) add(r() < .5 ? 'barn' : 'kura', x, D, {});
+      if (r() < .6) add(r() < .6 ? 'sugi' : 'tree', x + rr(9, 15) * (r() < .5 ? -1 : 1), D + rr(3, 14), { k: .7 });
+      if (r() < .35) add(r() < .6 ? 'barn' : 'kura', x + rr(16, 24) * (r() < .5 ? -1 : 1), D + rr(-6, 8), {});
+      if (r() < .2) add('kaki', x + rr(-12, 12), D - rr(5, 9)); };
+    const spread = (step, jitter, fn) => { for (let x = x0 + step * r(); x < x0 + len; x += step * (1 - jitter / 2 + jitter * r())) fn(x); };
+    const river = s.kind === 'river' ? { x: x0 + len * rr(.35, .65), w: rr(9, 18), p: rr(0, 6) } : null;
+    if (river) B.push({ t: 2, x: river.x, a: river.w, b: river.p });
+    const dry = x => !river || Math.abs(x - river.x) > river.w + 22;
+    /* on the bank of the line: dry pampas tufts and runs of snow fence */
+    spread(34, 1.2, x => { if (r() < .6) for (let i = 0, m = 1 + r() * 3 | 0; i < m; i++) add('susuki', x + i * rr(.9, 2.2), rr(10.6, 11.4), { k: rr(.34, .46), dim: .6, lift: rr(2.75, 3.0) }); });
+    spread(260, .8, x => { if (r() < .4) { const m = 4 + r() * 8 | 0; for (let i = 0; i < m; i++) add('fence', x + i * 5.5, 11.2, { k: .46, dim: .55, lift: 2.75, noflip: true }); } });
+    /* everywhere: the far woods in belts with gaps, a rare distant window, snow lumps and dry grass in the near field */
+    spread(30, .5, x => { if (Math.sin(x * .0121) + Math.sin(x * .0047 + 2) > .1 && dry(x)) add('clump', x, rr(420, 520), { k: 1.05 }); });
+    spread(38, .7, x => { if (Math.sin(x * .0089 + 4) + Math.sin(x * .0213) > .45) add('clump', x, rr(270, 350), { k: .9 }); });
+    spread(46, .7, x => { if (Math.sin(x * .0067 + 1) > .2) add('clump', x, rr(600, 690), { k: 1.2 }); });
+    spread(230, 1, x => { if (dry(x)) add(r() < .7 ? 'barn' : 'kura', x, rr(300, 580)); });
+    spread(120, 1, x => { if (r() < .5 && dry(x)) add(r() < .5 ? 'tree' : 'sugi', x, rr(130, 260), { k: .85 }); });
+    spread(24, 1.2, x => { if (dry(x) && r() < .6) add('bush', x, rr(30, 90), { k: rr(.5, .95), dim: .78 }); });
+    spread(70, 1.2, x => { if (r() < .55 && dry(x)) { const D = rr(28, 48); add('susuki', x, D); if (r() < .6) add('susuki', x + rr(1.5, 4), D + rr(-1, 2)); } });
+    switch (s.kind) {
+      case 'fields':
+        if (r() < .7) add('jizo', x0 + len * rr(.2, .8), rr(34, 44), {});
+        if (r() < .8) add(r() < .5 ? 'kaki' : 'tree', x0 + len * rr(.2, .8), rr(52, 80), {});
+        { const a = x0 + len * rr(.1, .6), D = rr(34, 40); if (r() < .55) for (let i = 0; i < 9; i++) add('fence', a + i * 5.6, D, { noflip: true, k: 1 }); }
+        { const D = rr(100, 150); if (r() < .6) spread(38, .1, x => add('polefar', x, D)); }
+        home(x0 + len * rr(.15, .85), rr(120, 220));
+        { const c = x0 + len * rr(.15, .85), D = rr(120, 200); for (let i = 0, n = 2 + r() * 3 | 0; i < n; i++) add('clump', c + i * rr(18, 30), D + rr(-10, 15), { k: .75 }); }
+        if (r() < .6) home(x0 + len * rr(.15, .85), rr(200, 320));
+        spread(95, 1, x => add(r() < .5 ? 'sugi' : 'tree', x, rr(75, 130), { k: .75 }));
+        if (r() < .4) add('lamp', x0 + len * rr(.2, .8), rr(90, 140));
+        break;
+      case 'houses':
+        for (let i = 0, n = 2 + r() * 2 | 0, at = x0 + 30; i <= n; i++, at += len / (n + 1)) home(at + rr(0, 60), rr(95, 210));
+        { const x = x0 + len * rr(.3, .7); add('lamp', x, rr(70, 110)); }
+        { const D = rr(75, 90); spread(40, .1, x => add('polefar', x, D)); B.push({ t: 3, x: x0, a: len, b: D + 4 }); }
+        break;
+      case 'village': {
+        const a = x0 + len * .12, w = len * .76;
+        for (let i = 0, n = w / 26 | 0; i < n; i++) home(a + w * (i + r() * .8) / n, [100, 165, 128, 215, 92, 185][i % 6] + rr(-10, 14));
+        for (let i = 0; i < 4; i++) add('lamp', a + w * (i + .5) / 4 + rr(-15, 15), rr(78, 90));
+        add('shelter', a + w * rr(.2, .8), rr(52, 62), { noflip: true }); add('post', a + w * rr(.2, .8), rr(56, 70), { noflip: true });
+        { const D = 82; spread(36, .1, x => add('polefar', x, D)); B.push({ t: 3, x: x0, a: len, b: D - 4 }); B.push({ t: 1, x: a + w * .5, a: 1.7, b: 0 }); }
+        break; }
+      case 'forest': {
+        for (let a = x0 + rr(20, 70); a < x0 + len - 80; a += rr(170, 260)) { const w = rr(70, 140), D = rr(36, 46);
+          for (let x = a; x < a + w && x < x0 + len; x += rr(3.2, 6)) { if (r() < .07) x += rr(6, 12); add('sugi', x, D + rr(-3, 6), { k: rr(.65, 1.05), dim: .72 }); if (r() < .55) add('sugi', x + rr(-3, 3), D + rr(9, 20), { k: rr(.8, 1.1), dim: .8 }); } }
+        const D = rr(78, 100);
+        for (let x = x0 + 20; x < x0 + len - 20; x += rr(22, 34)) { if (r() < .14) { x += rr(25, 55); continue; } add('clump', x, D + rr(-16, 22), { dim: .9, k: rr(.75, 1.15) }); add('sugi', x + rr(-18, 18), D - rr(4, 30), { k: rr(.45, .8), dim: .85 }); if (r() < .6) add('bush', x + rr(-15, 15), D - rr(12, 34), { dim: .7 }); if (r() < .7) add('clump', x + rr(8, 18), D + rr(28, 60)); if (r() < .4) add('sugi', x + rr(-10, 10), D - rr(14, 26), { k: .85, dim: .85 }); }
+        break; }
+      case 'river':
+        for (let i = 0; i < 26; i++) { const D = rr(35, 260), side = r() < .5 ? -1 : 1; add(r() < .55 ? 'bush' : r() < .6 ? 'susuki' : 'tree', river.x + 9 * Math.sin(D * .021 + river.p) + 4 * Math.sin(D * .067 + river.p * 3) + side * (river.w + rr(3, 12)), D, { k: .8 }); }
+        if (r() < .7) home(river.x + (r() < .5 ? -1 : 1) * rr(70, 110), rr(130, 220));
+        break;
+      case 'shrine': {
+        const c = x0 + 200;                    /* at a known place, so the first one comes within the first minute */
+        for (let i = 0; i < 9; i++) add('clump', c + (i - 4) * rr(15, 20) + rr(-6, 6), rr(92, 140), { dim: .85, k: rr(.75, 1.15) }); for (let i = 0; i < 5; i++) add('sugi', c + rr(-85, 85), rr(80, 100), { k: rr(.4, .7), dim: .85 });
+        for (const dx of [-22, -13, 14, 25]) add('sugi', c + dx + rr(-3, 3), rr(68, 84), { dim: .85 });
+        add('torii', c, 66, { noflip: true }); add('jizo', c - rr(12, 18), 52, {});
+        home(x0 + len * .1, rr(150, 220));
+        break; }
+      case 'crossing': {
+        const c = x0 + len * rr(.4, .6); B.push({ t: 1, x: c, a: 1.9, b: 0 });
+        add('crossing', c - 4.5, 34, { noflip: true }); add('lamp', c + 5.5, 58); add('post', c + 7, 46, { noflip: true });
+        home(c - rr(30, 45), rr(95, 130)); home(c + rr(25, 40), rr(125, 170)); if (r() < .6) home(c + rr(60, 90), rr(90, 120));
+        break; }
+      case 'bamboo': {
+        const a = x0 + len * rr(.15, .3), w = len * rr(.4, .55), D = rr(70, 95);
+        for (let x = a; x < a + w; x += rr(9, 14)) { add('bamboo', x, D + rr(-7, 8), { dim: .85 }); if (r() < .3) add('tree', x + 5, D + rr(10, 24), { dim: .8 }); }
+        home(x0 + len * .82, rr(120, 180));
+        break; }
+    }
+    return s;
+  }
+  /* the loaded part of the line, sorted far to near once, whenever it changes */
+  let lo = 0, hi = -1, filled = 0, list = [], bands = [];
+  function load(x0, x1) {
+    let a = Math.max(0, lo); while (a > 0 && starts[a] > x0) a--; while (segment(a).x0 + segment(a).len < x0) a++;
+    let b = a; while (segment(b).x0 + segment(b).len < x1) b++;
+    if (a >= lo && b <= hi && a - lo < 3 && hi - b < 3) return;
+    lo = a; hi = b + 1; list = []; bands = [];
+    for (; filled <= hi; filled++) fill(segment(filled));
+    for (let i = lo; i <= hi; i++) { const s = segment(i); for (const o of s.objs) list.push(o); for (const q of s.bands) bands.push(q); }
+    for (let x = Math.ceil(segment(lo).x0 / POLE_GAP) * POLE_GAP, end = segment(hi).x0 + segment(hi).len; x < end; x += POLE_GAP) {
+      const n = (Math.round(x / POLE_GAP) % 5 ? groups.polefar[0] : null) || groups.polenear[0]; if (!n) break; const at = L.sprites[n];
+      list.push({ x, D: WIRE_D, W: at.W, H: at.H, b: 7.0 - (at.H - at.foot) - at.foot, uv: at.uv, flip: 4, dim: .6, grp: 'polenear' });
+    }
+    list.sort((p, q) => q.D - p.D);
+  }
+
+  /* ---- textures, the picture drawn into ---- */
+  let tex = null;
+  const noiseTex = gl.createTexture(); { const r = mulberry(5), a = new Uint8Array(65536); for (let i = 0; i < a.length; i++) a[i] = r() * 256; gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, noiseTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, a); for (const n of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, n, gl.LINEAR); }
+  const fbo = gl.createFramebuffer(); let out = null, tw = 0, th = 0, levels = 1;
+  const bandData = new Float32Array(24);
+  let drawn = 0, stX = null;
+  function resize(w, h) {
+    w = Math.min(2048, Math.max(64, Math.ceil(w / 64) * 64)); h = Math.min(2048, Math.max(64, Math.ceil(h / 64) * 64));
+    if (w === tw && h === th) return; tw = w; th = h;
+    if (out) gl.deleteTexture(out); out = gl.createTexture(); gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, out);
+    levels = Math.min(5, 1 + Math.floor(Math.log2(Math.max(w, h)))); gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, out, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  const bind = (unit, t, loc) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(loc, unit); };
+  const view = (u, c, rect, lift) => { gl.uniform3fv(u.uCam, c.pos); gl.uniform3fv(u.uR, c.R); gl.uniform3fv(u.uU, c.U); gl.uniform3fv(u.uF, c.F); gl.uniform2fv(u.uTan, c.tan); gl.uniform4f(u.uRect, rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]); gl.uniform1f(u.uLift, lift); };
+  /* the span of sight along the track per metre of distance, through the four corners and edges of the rect */
+  function span(c, r, lift) {
+    let a = 9, b = -9;
+    for (let i = 0; i < 9; i++) {
+      const nx = (r[0] + (r[2] - r[0]) * (i % 3) / 2) * 2 - 1, ny = (r[1] + (r[3] - r[1]) * (i / 3 | 0) / 2) * 2 - 1;
+      const x = c.F[0] + c.R[0] * nx * c.tan[0] + c.U[0] * ny * c.tan[1], y = c.F[1] + c.R[1] * nx * c.tan[0] + c.U[1] * ny * c.tan[1];
+      const e = y > .02 ? x / y : x > 0 ? 9 : -9; a = Math.min(a, e); b = Math.max(b, e);
+    }
+    return [Math.max(-3, a), Math.min(3.5, b)];
+  }
+  const strip = (u, c, ex0, ex1, D, h0, h1) => { gl.uniform1f(u.uD, D); gl.uniform4f(u.uStrip, c.pos[0] + ex0 * D - 1, c.pos[0] + ex1 * D + 1, h0, h1); gl.bindVertexArray(vaoQ); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+  /* travel: metres run. st: null or metres from the window to the station. speed 0..1 */
+  function render(c, rect, pw, ph, lift, travel, speed, st, mips) {
+    if (!tex) return; resize(pw, ph);
+    const tr = travel, [ex0, ex1] = span(c, rect, lift);
+    load(tr + Math.min(-60, ex0 * 700) - 120, tr + Math.max(60, ex1 * 700) + 120);
+    if (st !== null) stX = tr + st; else if (stX !== null && Math.abs(stX - tr) > 400) stX = null;
+    let n = 0;
+    const blurM = SPEED * speed * .016;                       /* about a half-open shutter at 30-60 fps */
+    let near = -1;                                            /* where the station goes into the far-to-near order */
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i], D = o.D, rel = o.x - tr, m = (rel - c.pos[0]) / D, half = (o.W * .5 + 1) / D;
+      if (m + half < ex0 || m - half > ex1) continue;
+      if (D < 45 && stX !== null && Math.abs(o.x - stX) < (D <= WIRE_D ? 60 : 85)) continue;
+      if (near < 0 && D <= WIRE_D) near = n;
+      if (n >= MAX) break;
+      const k = n++ * 12;
+      inst[k] = rel; inst[k + 1] = D; inst[k + 2] = o.b; inst[k + 3] = o.flip;
+      inst[k + 4] = o.W; inst[k + 5] = o.H; inst[k + 6] = D < 30 && o.flip % 4 < 2 ? blurM * (o.grp === 'fence' ? .6 : 1) : 0; inst[k + 7] = o.dim;
+      inst[k + 8] = o.uv[0]; inst[k + 9] = o.uv[1]; inst[k + 10] = o.uv[2]; inst[k + 11] = o.uv[3];
+    }
+    if (near < 0) near = n; drawn = n;
+    bandData.fill(0); let nb = 0;
+    for (const q of bands) { if (nb >= 6) break; const x = q.x - tr, w = q.t === 3 ? 0 : q.a + 16, x1 = q.t === 3 ? x + q.a : x + w, D = q.t === 1 ? 700 : 300; if (x1 < ex0 * D - 20 || x - w > ex1 * D + 20) continue; bandData[nb * 4] = x; bandData[nb * 4 + 1] = q.a; bandData[nb * 4 + 2] = q.t; bandData[nb * 4 + 3] = q.b; nb++; }
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, tw, th); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
+    gl.useProgram(back.p); let u = back.u; view(u, c, rect, lift);
+    bind(4, tex.ground, u.uGround); bind(5, tex.ridge1, u.uRidge1); bind(6, tex.ridge2, u.uRidge2); bind(7, tex.mount, u.uMount); bind(8, noiseTex, u.uNoise);
+    /* wrapped where every far pattern comes round again, so floats stay fine after hours */
+    gl.uniform1f(u.uTr, tr % 285600); gl.uniform1f(u.uGm, L.gmean); gl.uniform1f(u.uMx, ((.14 - tr / 14000 + 1.1) % 2.2 + 2.2) % 2.2 - 1.1); gl.uniform4fv(u['uBand[0]'], bandData);
+    gl.bindVertexArray(vaoQ); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(vaoB); gl.bindBuffer(gl.ARRAY_BUFFER, instBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, n * 12);
+    const many = (from, to) => {
+      if (to <= from) return; gl.useProgram(bill.p); view(bill.u, c, rect, lift); bind(4, tex.atlas, bill.u.uAtlas); bind(5, tex.glow, bill.u.uGlow);
+      gl.uniform3fv(bill.u.uGrade, L.grade); gl.uniform1f(bill.u.uGlowK, L.glowK);
+      gl.bindVertexArray(vaoB); locs.forEach((l, i) => gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 48, from * 48 + i * 16));
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from);
+    };
+    many(0, near);
+    if (st !== null && tex.station) { gl.useProgram(stop.p); view(stop.u, c, rect, lift); bind(4, tex.station, stop.u.uTex); gl.uniform1f(stop.u.uX, st); gl.bindVertexArray(vaoQ); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    if (groups.polenear.length) { gl.useProgram(wire.p); u = wire.u; view(u, c, rect, lift); gl.uniform1f(u.uTr, tr % POLE_GAP); gl.uniform1f(u.uStOn, stX === null ? 0 : 1); gl.uniform1f(u.uSt, stX === null ? 0 : stX - tr); strip(u, c, ex0, ex1, WIRE_D, 5.35, 6.75); }
+    many(near, n);
+    gl.useProgram(shoulder.p); u = shoulder.u; view(u, c, rect, lift); gl.uniform1f(u.uTr, tr % 24576); gl.uniform1f(u.uRun, speed); gl.uniform1f(u.uStOn, stX === null ? 0 : 1); gl.uniform1f(u.uSt, stX === null ? 0 : stX - tr); strip(u, c, ex0, ex1, 10, -4, 4.2);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null);
+    if (mips) { gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, out); gl.generateMipmap(gl.TEXTURE_2D); }
+  }
+  return {
+    render, texture: () => out, set(t) { tex = t; },
+    info: () => ({ drawn, loaded: list.length, size: [tw, th], missing, seg: segs.slice(lo, hi + 1).map(s => [s.kind, Math.round(s.x0)]) }),
+    line: (a, b) => { const r = []; for (let i = 0; segment(i).x0 < b; i++) if (segs[i].x0 + segs[i].len > a) r.push([segs[i].kind, Math.round(segs[i].x0)]); return r; },
+  };
+}
+
 /* Stage: a path-traced still per view (two light layers + masks + depth) with everything that moves drawn live.
    No library. The still room is baked into a cache (again only when the view, the light or the size changes);
    each frame copies the cache and draws the land outside inside the window's bounding box only. */
@@ -411,16 +799,15 @@ function createStage(canvas, S, onReady) {
     }`);
   const main = program(FULL, COMMON + `
     in vec2 vN; out vec4 o;
-    uniform sampler2D uC0, uC1, uC2, uMask; uniform vec4 uMix; uniform vec2 uShake; uniform float uFog, uMemo;
+    uniform sampler2D uC0, uC1, uC2, uMask; uniform vec4 uMix; uniform float uFog, uMemo;
     ${DIR}
     ${S.outside}
     float join(vec2 b){ return ((floor(b.x*255.+.5)*256.+floor(b.y*255.+.5))/65535.-.5)*.25; }
     void main(){
       ivec2 p=ivec2(gl_FragCoord.xy); vec4 a=texelFetch(uC1,p,0), q=texelFetch(uC2,p,0);
       vec2 u=uView.xy+vN*uView.zw+vec2(join(q.xy),join(q.zw));
-      vec3 d=ray(u); vec3 d2=d+vec3(uShake.x,0.,uShake.y)*d.y;          /* the land shakes apart from the window frame */
       if(a.a<.5/255.) discard;
-      vec3 s=land(d2);
+      vec3 s=land(u);
       vec2 mk=uFog>.5?texture(uMask,u).rg:vec2(0.);                     /* breath, wiped */
       float fr=texelFetch(uC0,p,0).a*(1.-mk.g);
       s=mix(s,s*.75+vec3(.050,.075,.120),fr);
@@ -497,18 +884,32 @@ function createStage(canvas, S, onReady) {
   }
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
   let small = false; try { small = Math.max(screen.width, screen.height) < 1100 || JSON.parse(localStorage.getItem(S.key)).pref.quality === 'light'; } catch { small = small || Math.max(screen.width, screen.height) < 1100; }
-  function outsideTexture(im, wrap) {                     /* canvases keep premultiplied colour, so shrinking leaves no dark rim */
-    let c = null; if (small) { c = document.createElement('canvas'); c.width = Math.round(im.width / 2); c.height = Math.round(im.height / 2); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); }
-    const t = texture(c || im, { mip: true, wrap, premul: true }); if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4); texBytes += Math.round((c || im).width * (c || im).height * 4 * 4 / 3); if (c) c.width = c.height = 0; return t;
+  const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  function outsideTexture(im, { wrap = false, halve = small, mip = true } = {}) {   /* canvases keep premultiplied colour, so shrinking leaves no dark rim */
+    let c = null; if (halve || Math.max(im.width, im.height) > maxTex) { c = document.createElement('canvas'); c.width = Math.round(im.width / 2); c.height = Math.round(im.height / 2); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); }
+    const t = texture(c || im, { mip, premul: true }); if (wrap) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); if (wrap === 2) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); }
+    if (aniso && mip) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4); texBytes += Math.round((c || im).width * (c || im).height * 4 * 4 / 3); if (c) c.width = c.height = 0; return t;
   }
-  let stTex = null, texBytes = 0;
+  let landTex = [], texBytes = 0;
+  const land = createLand(gl, S, program, mulberry);
+  async function loadLand() {
+    const L = S.land, names = ['atlas', 'glow', 'ground', 'ridge1', 'ridge2', 'mount', 'station'], t = {};
+    gl.activeTexture(gl.TEXTURE14);
+    for (const n of names) {
+      const im = await decode(L[n]); gl.activeTexture(gl.TEXTURE14);
+      t[n] = outsideTexture(im, { wrap: n === 'ground' ? 2 : /ridge/.test(n) ? 1 : false, halve: small && n !== 'ground' });
+      if (n === 'atlas' || n === 'glow') gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
+      await pause();
+    }
+    landTex = Object.values(t); land.set(t);
+  }
   const cams = {};
   for (const k in S.views) {
     const v = S.views[k], F = V3.norm(V3.sub(v.target, v.pos)), R = V3.norm(V3.cross(F, [0, 0, 1])), U = V3.cross(R, F), tx = Math.tan(v.hfov * Math.PI / 360);
     cams[k] = { pos: v.pos, F, R, U, tan: [tx, tx / v.aspect] };
   }
   const project = (c, p) => { const d = V3.sub(p, c.pos), z = V3.dot(d, c.F); return [V3.dot(d, c.R) / z / c.tan[0] * .5 + .5, V3.dot(d, c.U) / z / c.tan[1] * .5 + .5, z]; };
-  let shared = [], cur = null, name = '', want = '', loading = 0;
+  let cur = null, name = '', want = '', loading = 0;
   const bitmaps = {};                                     /* view -> promise of its decoded pictures */
   const pictures = k => bitmaps[k] || (bitmaps[k] = Promise.all(['base', 'room', 'aux', 'depth'].map(n => bitmap(S.pics[k][n]))).catch(e => { delete bitmaps[k]; throw e; }));
   async function readBack(b) {                             /* a small CPU copy (row 0 = bottom of the picture); shrunk off the main thread */
@@ -577,7 +978,7 @@ function createStage(canvas, S, onReady) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   /* ---- next stop: travel is a closed formula of the time since braking / leaving, so dropped frames never move the stopping place ---- */
   const ST = { mode: 'run', want: 'go', first: true, at: null, x0: 0, v0: 1, c: 0, L: 0, T: 1, t: 0 };   /* at = travel at which the station is centred */
-  const SK = 5.76, FAR = 39, LB = 12.5, TA = 14, TB = 20;         /* metres per travel unit (speed 1 = 5.76 m/s); out-of-sight distance (m); braking run; pull-away time */
+  const SK = 9, FAR = 39, LB = 12.5, TA = 14, TB = 20;         /* metres per travel unit (speed 1 = 9 m/s); out-of-sight distance (m); braking run; pull-away time */
   const stOff = () => ST.at === null ? null : (ST.at - travel) * SK;
   function snap() { if (ST.want === 'stop') { ST.at = travel; ST.mode = 'stop'; speed = 0; } else { ST.at = null; ST.mode = 'run'; speed = 1; } dirty = true; }
   function brake(L) { ST.mode = 'brake'; ST.x0 = travel; ST.v0 = speed; ST.c = Math.max(0, L / speed - TB / 2); ST.L = L - speed * ST.c; ST.T = 2 * ST.L / speed; ST.t = 0; ST.at = travel + L; }   /* c: seconds still at speed before braking */
@@ -649,8 +1050,8 @@ function createStage(canvas, S, onReady) {
   function common(P, f) {
     gl.useProgram(P.p); const u = P.u, c = cur.cam; u.uView && gl.uniform4fv(u.uView, f.view); u.uPar && gl.uniform2fv(u.uPar, f.par); u.uT && gl.uniform1f(u.uT, T); u.uHmax && gl.uniform1f(u.uHmax, cur.hmax);
     u.uCam && gl.uniform3fv(u.uCam, c.pos); u.uR && gl.uniform3fv(u.uR, c.R); u.uU && gl.uniform3fv(u.uU, c.U); u.uF && gl.uniform3fv(u.uF, c.F); u.uTan && gl.uniform2fv(u.uTan, c.tan); u.uTravel && gl.uniform1f(u.uTravel, travel); u.uMemo && gl.uniform1f(u.uMemo, memoK * memoK * (3 - 2 * memoK));
-    u.uLift && gl.uniform1f(u.uLift, Math.max(-.02, Math.min(.12, -.025 - (1.26 - c.pos[2]) / -c.pos[1])));   /* eye line through the middle of the window */
   }
+  const lift = c => Math.max(-.02, Math.min(.12, -.025 - (1.26 - c.pos[2]) / -c.pos[1]));   /* eye line through the middle of the window */
   function rebake(f) {
     const mix = [mixNow[0], mixNow[1] * (.14 + .86 * amt.sconces), mixNow[2], mixNow[3]];
     const key = [name, W, H, ...f.view, ...f.par, mix[0], mix[1], amt.lamp].join();
@@ -687,6 +1088,12 @@ function createStage(canvas, S, onReady) {
       const i = project(cur.cam, S.steam.pos), n = toNdc(f, i), h = S.steam.h / i[2] / cur.cam.tan[1] / f.view[3] * .25 * (1 + .3 * boost), w = h * H / W * .62;
       if (i[2] > .2 && Math.abs(n[0]) < 1.2 && n[1] > -1.3 && n[1] < 1.2) steam = { pos: [n[0], n[1] + h * .74, w, h], boost };
     }
+    /* the land, into its own picture: just the part of the window that is on screen */
+    const m = .012, L = [Math.max(g[0] - pad(0), f.view[0] - f.view[2]) - m, Math.max(g[1] - pad(1), f.view[1] - f.view[3]) - m, Math.min(g[2] + pad(0), f.view[0] + f.view[2]) + m, Math.min(g[3] + pad(1), f.view[1] + f.view[3]) + m];
+    const seen = L[2] - L[0] > 2 * m && L[3] - L[1] > 2 * m;
+    const sx = stOff(), vis = sx !== null && Math.abs(sx) <= FAR;
+    if (seen) land.render(cur.cam, L, (L[2] - L[0]) / (2 * f.view[2]) * W, (L[3] - L[1]) / (2 * f.view[3]) * H, lift(cur.cam), travel * SK, still ? 0 : speed, vis ? sx : null, memoK > 0);
+    gl.viewport(0, 0, W, H); gl.bindVertexArray(vaoQ);
     gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
     gl.clear(gl.COLOR_BUFFER_BIT);   /* first touch of the new frame: the browser would otherwise wipe it at the next draw, after the copy */
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
@@ -695,11 +1102,12 @@ function createStage(canvas, S, onReady) {
       for (const [p, q, a, kind] of sways) { gl.uniform4f(u.uBox, p[0], p[1], q[0], q[1]); gl.uniform1f(u.uKind, kind); gl.uniform1f(u.uAmp, a * H / 720 * (kind ? 1 : .25 + .75 * Math.min(1, speed))); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     }
     gl.enable(gl.SCISSOR_TEST); gl.scissor(glass[0], glass[1], Math.max(0, glass[2] - glass[0]), Math.max(0, glass[3] - glass[1]));
-    const sh = shake(), perPx = 4 * f.view[2] * cur.cam.tan[0] / innerWidth;
+    const sh = shake();
     common(main, f); const u = main.u; bind(0, cache[0], u.uC0); bind(1, cache[1], u.uC1); bind(2, cache[2], u.uC2); bind(3, cur.tex[2], u.uAux);
-    shared.forEach((t, i) => bind(4 + i, t, u['uL' + i])); bind(12, stTex, u.uSt); bind(13, maskTex, u.uMask);
-    gl.uniform4fv(u.uMix, mixNow); gl.uniform2f(u.uShake, sh[0] * perPx, -sh[1] * perPx); gl.uniform1f(u.uFog, maskUsed ? 1 : 0); u.uRush && gl.uniform1f(u.uRush, still ? 0 : speed);
-    const sx = stOff(), vis = !!stTex && sx !== null && Math.abs(sx) <= FAR; gl.uniform1f(u.uStOn, vis ? 1 : 0); gl.uniform1f(u.uStX, vis ? sx : 0);
+    bind(4, land.texture(), u.uOut); bind(13, maskTex, u.uMask);
+    gl.uniform4f(u.uOutR, L[0], L[1], 1 / (L[2] - L[0]), 1 / (L[3] - L[1]));
+    gl.uniform2f(u.uOutShake, sh[0] * 2 * f.view[2] / innerWidth / (L[2] - L[0]), -sh[1] * 2 * f.view[3] / innerHeight / (L[3] - L[1]));
+    gl.uniform4fv(u.uMix, mixNow); gl.uniform1f(u.uFog, maskUsed ? 1 : 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     if (fall) {
@@ -786,7 +1194,7 @@ function createStage(canvas, S, onReady) {
   let sharpMips = true;
   function mipFilter() {                                   /* blend between mip levels while the machine has the room: no shimmer, no popping */
     const want = quality !== 'light' && !half && auto >= .75; if (want === sharpMips) return; sharpMips = want; gl.activeTexture(gl.TEXTURE14);
-    for (const t of shared.concat(stTex || [])) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, want ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR_MIPMAP_NEAREST); }
+    for (const t of landTex) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, want ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR_MIPMAP_NEAREST); }
   }
   const level = () => [cut, half, auto];
   function toLevel(l) { cut = l[0]; half = l[1]; if (auto !== l[2]) { auto = l[2]; size(); } mipFilter(); }
@@ -908,7 +1316,7 @@ function createStage(canvas, S, onReady) {
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); setTimeout(() => location.reload(), 800); });
   size();
   (async () => {
-    shared = await Promise.all((S.layers || []).map(async s => outsideTexture(await decode(s), true))); if (S.station) stTex = outsideTexture(await decode(S.station), false);
+    await loadLand();
     await goView('home'); lastRaf = lastDraw = performance.now(); settle(); requestAnimationFrame(loop); onReady();
     if (!small) for (const k of ['window', 'table', 'berth']) {                 /* decode, read back and upload ahead, so a view change never stalls */
       await new Promise(r => setTimeout(r, 500)); await new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : setTimeout(r, 0));
@@ -916,7 +1324,7 @@ function createStage(canvas, S, onReady) {
     }
   })().catch(e => (window.__loader && window.__loader.fail(e)));
   return {
-    setMemo, glassRect, memo: () => memoK,
+    setMemo, glassRect, memo: () => memoK, land: land.info, line: land.line,
     renderer: { domElement: canvas }, goView, draw, redraw() { dirty = true; },
     stats: () => { const now = performance.now(); return { frames, fps: drawn.filter(t => t > now - 1000).length, target: Math.round(1000 / period), native, ready: Object.keys(ready), W, H, auto, half, cut, view: name, T, speed, travel, small, texBytes, station: { mode: ST.mode, want: ST.want, off: stOff(), visible: ST.at !== null && Math.abs(stOff()) <= FAR, at: ST.at } }; },
     roamed: () => roamed, onRoam(f) { roamCb = f; }, onPick(f) { pick = f; },
@@ -2440,6 +2848,7 @@ var rg = SCENE.key,
     showToday: !0,
     showSound: !0,
     hideBar: !1,
+    low: !1,
     face: "clear",
     faceV: 2,
     fps: !1,
@@ -2521,7 +2930,7 @@ function ug(s) {
               rounds: Math.max(0, e.days[i].rounds | 0),
             });
       ((t.listDay = String(e.listDay || "")), (t.live = e.live || null));
-      typeof e.memo == "string" && (t.memo = e.memo.slice(0, 300));
+      typeof e.memo == "string" && (t.memo = e.memo.slice(0, 600));
     }
   } catch {}
   
@@ -2889,7 +3298,7 @@ var gg = {
     todaySw: ["오늘 공부", "Today's study"],
     soundSw: ["지금 소리", "Now playing"],
     barSw: ["아래 줄 전체", "Whole bottom bar"],
-    hideBar: ["아래 숨기기", "Hide bottom bar"],
+    hideBar: ["아래 숨기기", "Hide bottom bar"], lowB: ["내리기", "Hide"], liftB: ["올리기", "Show"],
     showBar: ["아래 줄 다시 보기", "Show bottom bar"],
     barBack: ["여기를 누르면 다시 나와요", "Tap here to bring it back"],
     kB: ["아래 줄 숨기기", "Hide bottom bar"],
@@ -3065,7 +3474,7 @@ function Jb() {
   <div id="clock" class="sh"><div id="cT"></div><div id="cD"></div></div>
   <div id="sheet">
     <div id="mHead" class="sh"><span id="nDate"></span><span id="nClock"><span id="nAp"></span> <span id="nTm"></span></span></div>
-    <textarea id="memo" rows="1" maxlength="300" spellcheck="false" data-ph="memoPh" data-a="memoSw"></textarea><div id="memoSize" aria-hidden="true"></div>
+    <textarea id="memo" rows="1" maxlength="600" spellcheck="false" data-ph="memoPh" data-a="memoSw"></textarea><div id="memoSize" aria-hidden="true"></div>
     <button type="button" id="memoDel" data-i="del"></button>
   </div>
   <div id="fps" hidden></div>
@@ -3119,8 +3528,10 @@ function Jb() {
       ${tool("vol", "soundB", ico('<path d="M4 10v4h4l5 4V6L8 10zM17 9c1.5 1.8 1.5 4.2 0 6"/>'), pop)}
       ${tool("screen", "screen", ico('<rect x="4" y="5" width="16" height="12" rx="1.5"/><path d="M9 20h6"/>'), pop)}
       ${tool("more", "more", ico('<g fill="currentColor" stroke="none"><circle cx="4.5" cy="12" r="2.3"/><circle cx="12" cy="12" r="2.3"/><circle cx="19.5" cy="12" r="2.3"/></g>'), pop)}
+      ${tool("low", "lowB", ico('<path d="M5 9l7 7 7-7"/>'), "")}
     </div>
   </div>
+  <button type="button" id="b_lift">${ico('<path d="M5 15l7-7 7 7"/>')}<span data-i="liftB"></span></button>
   <div id="foot" class="sh">
     <div class="fl"><button type="button" id="b_time" aria-haspopup="dialog" aria-expanded="false" hidden><span id="bTime"></span></button><span id="bL1"></span><button type="button" id="b_stats" aria-haspopup="dialog" aria-expanded="false"><i data-i="todayShort"></i><b id="today"></b></button></div>
     <button type="button" id="b_sound" aria-haspopup="dialog" aria-expanded="false"><i>♪</i><span id="sndNames"></span></button>
@@ -3329,7 +3740,7 @@ async function Kb() {
   /* where the letters over the pane go: asked five times a second, written only when something moved */
   function layout() {
     const on = wantMemo(), g = s.glassRect && s.glassRect();
-    if (s.setMemo) s.setMemo(on);
+    /* the memo is a big see-through sheet over the whole view, from the top left: no zoom to the pane */
     if (on !== memoLive) {
       memoLive = on;
       clearTimeout(showT), sheet.classList.toggle("on", on), sheet.classList.remove("in");
@@ -3338,11 +3749,11 @@ async function Kb() {
       lkey = "";
     }
     set(clock, "hidden", !Tt.now || on);
-    if (!g) return;
-    placeClock(g);
+    if (g) placeClock(g);
     if (!on) return;
-    const x0 = Math.round(Math.max(6, g.x)), x1 = Math.round(Math.min(innerWidth - 6, g.x + g.w)), y0 = Math.round(Math.max(6, g.y)), y1 = Math.round(Math.min(innerHeight - 6, g.y + g.h));
-    const key = [x0, y0, x1, y1, memo.value, Kn(), faceNow, document.fonts.status].join();
+    const tall = innerWidth < innerHeight, hb = Yt("#bHome"), hr = hb && !hb.hidden ? hb.getBoundingClientRect() : null, mx = Math.round(tall ? 10 : innerWidth * .018), foot = Tt.low ? mx : Math.round(tall ? 100 : Math.max(54, innerHeight * .07));
+    const x0 = mx, x1 = innerWidth - mx, y0 = Math.round(hr && hr.height ? hr.bottom + 4 : tall ? 12 : innerHeight * .022), y1 = innerHeight - foot;
+    const key = [x0, y0, x1, y1, memo.value, Kn(), faceNow, document.fonts.status, Tt.low].join();
     if (key === lkey) return;
     lkey = key;
     sheet.style.left = x0 + "px", sheet.style.top = y0 + "px", sheet.style.width = x1 - x0 + "px", sheet.style.height = y1 - y0 + "px";
@@ -3350,18 +3761,20 @@ async function Kb() {
   }
   function placeClock(g) {
     const seen = Math.min(innerWidth, g.x + g.w) - Math.max(0, g.x), inPane = seen > innerWidth * 0.36 && g.h > 130 && g.y > -20 && g.y < innerHeight * 0.5;
-    const cx = inPane ? Math.round(Math.max(0, g.x) + seen / 2) : Math.round(innerWidth / 2), top = Math.round(inPane ? g.y + g.h * 0.096 : innerHeight * 0.05);
-    const key = cx + "," + top;
-    if (key !== ckey) (ckey = key), (clock.style.left = cx + "px"), (clock.style.top = top + "px");
+    const cx = inPane ? Math.round(Math.max(0, g.x) + seen / 2) : Math.round(innerWidth / 2), top = Math.round(inPane ? g.y + g.h * 0.045 : innerHeight * 0.05);
+    /* the hour fills the pane: half its height, never wider than the pane allows */
+    const ct = Math.round(inPane ? Math.min(g.h * .58, seen * .37) : Math.min(innerWidth * .15, innerHeight * .19)), cd = Math.round(Math.max(18, ct * .29));
+    const key = cx + "," + top + "," + ct;
+    if (key !== ckey) (ckey = key), (clock.style.left = cx + "px"), (clock.style.top = top + "px"), clock.style.setProperty("--ct", ct + "px"), clock.style.setProperty("--cd", cd + "px");
     const st = document.querySelector("#start .st-in");
     st && (st.style.top = Math.round(inPane ? g.y + g.h * 0.08 : innerHeight * 0.24) + "px", st.style.left = cx + "px");
   }
   function fit(W, H) {
-    const small = W < 700, pad = Math.round(small ? Math.max(14, W * 0.045) : W * 0.04);
+    const small = W < 700, pad = Math.round(small ? Math.max(14, W * 0.04) : W * 0.022);
     sheet.style.setProperty("--pad", pad + "px");
     sheet.style.setProperty("--hk", Math.max(0.6, Math.min(1, W / (1000 * Math.max(1, innerWidth / 1600)))).toFixed(2));
-    const head = Yt("#mHead"), top = head.offsetTop + head.offsetHeight + Math.round(H * 0.035), tight = H < 320, lh = tight ? 1.22 : 1.36, maxH = Math.max(40, Math.floor(Math.min(H * 0.88, H - (tight ? 50 : 60)) - top)), w = W - 2 * pad;
-    const v = memo.value, text = v || de("memoPh"), cap = Math.round(130 * Math.max(1, innerWidth / 1600));
+    const head = Yt("#mHead"), top = head.offsetTop + head.offsetHeight + Math.round(H * 0.018), tight = H < 320, lh = tight ? 1.22 : 1.36, maxH = Math.max(40, Math.floor(H - (tight ? 12 : Math.max(18, H * .03)) - top)), w = W - 2 * pad;
+    const v = memo.value, text = v || de("memoPh"), cap = Math.round(small ? 72 : Math.max(96, innerWidth * .092));
     ruler.style.width = w + "px";
     memo.style.lineHeight = ruler.style.lineHeight = lh;
     ruler.textContent = text + "\u200b";
@@ -3388,6 +3801,10 @@ async function Kb() {
     memo.style.overflowY = need > maxH + 2 ? "auto" : "hidden";
     if (need <= maxH) memo.scrollTop = 0;
   }
+  /* 내리기: the whole bottom goes away and stays away until 올리기 */
+  const fold = (v) => { m && rt(null); Tt.low = v; bn(); at(); document.activeElement && document.activeElement.blur && document.activeElement.blur(); refit(); wt(); };
+  Yt("#b_low").addEventListener("click", (e) => { e.stopPropagation(); fold(!0); });
+  Yt("#b_lift").addEventListener("click", (e) => { e.stopPropagation(); fold(!1); });
   const refit = () => { lkey = ""; ckey = ""; layout(); };
   function write() {                                        /* start writing: must run inside the tap, or a phone shows no keyboard */
     m && rt(null);
@@ -3397,7 +3814,7 @@ async function Kb() {
     memo.focus({ preventScroll: !0 }), memo.setSelectionRange(memo.value.length, memo.value.length);
     wt();
   }
-  memo.addEventListener("input", () => { (we.memo = memo.value.slice(0, 300)), bn(), refit(), wt(); });
+  memo.addEventListener("input", () => { (we.memo = memo.value.slice(0, 600)), bn(), refit(), wt(); });
   memo.addEventListener("focus", () => { m && rt(null); editing = !0; wt(); refit(); });
   memo.addEventListener("blur", () => { editing = !1; refit(); wt(); });
   sheet.addEventListener("pointerdown", (e) => {
@@ -3595,7 +4012,7 @@ async function Kb() {
   function parts() {
     const T = !!Tt.showTimer, D = !!Tt.showToday, S = !!Tt.showSound;
     F(Yt("#tmrBtn"), T), F(Yt("#todayBtn"), D), F(Yt("#sndBtn"), S), F(Yt("#barBtn"), !!Tt.hideBar);
-    i.classList.toggle("nobar", !!Tt.hideBar);
+    i.classList.toggle("nobar", !!Tt.hideBar); i.classList.toggle("low", !!Tt.low);
     const f2 = ["clear", "round", "book", "hand"].includes(Tt.face) ? Tt.face : "clear";
     for (let nt of Re("[data-f]", n)) F(nt, nt.dataset.f === f2);
     if (f2 !== faceNow) {
@@ -4025,7 +4442,8 @@ async function Kb() {
   });
   /* acted on at the click, after the browser has finished moving the focus */
   cv.addEventListener("click", () => { let q = tapId; tapId = null; q && (touch(q.id, q.x, q.y), q.id !== "window" && hover({ pointerType: "mouse", buttons: 0, clientX: q.x, clientY: q.y })); });
-  function hint() {                                         /* touch only, once: a brass ring on each thing for three seconds */
+  function hint() {
+    if (memoLive) return;                                         /* touch only, once: a brass ring on each thing for three seconds */
     if (Tt.hinted || !s.hotspots || !matchMedia("(pointer:coarse)").matches) return;
     let list = spots().filter((q) => q.x > 16 && q.x < innerWidth - 16 && q.y > 16 && q.y < innerHeight - 130 && q.id !== "curtain" && q.id !== "window");
     if (!list.length) return;
