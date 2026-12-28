@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>밤 기차 스터디</title><meta name="claude:search" content="눈 오는 밤 기차 객실 풍경 위에 오늘 날짜와 시계, 큰 글씨 메모장이 떠 있는 공부 화면. 뽀모도로 타이머, 스톱워치, 할 일, 공부 기록, 철길과 눈바람 소리가 있다. Night train study timer, clock and notepad.">
-<!-- 밤 기차 스터디 v10 -->
+<!-- 밤 기차 스터디 v10.1 -->
 <style>@font-face{font-family:'NT Round';font-weight:400 700;font-style:normal;font-display:block;size-adjust:100%;ascent-override:92%;descent-override:23%;line-gap-override:0%;src:url(156d6211bc.woff2) format('woff2')}
 @font-face{font-family:'NT Book';font-weight:400 700;font-style:normal;font-display:block;size-adjust:92%;ascent-override:98%;descent-override:16%;line-gap-override:0%;src:url(f81a6a66cc.woff2) format('woff2')}
 @font-face{font-family:'NT Hand';font-weight:400 700;font-style:normal;font-display:block;size-adjust:126%;ascent-override:80%;descent-override:24%;line-gap-override:0%;src:url(2224fde190.woff2) format('woff2')}
@@ -316,7 +316,7 @@ const SCENE = {
             vec3 col=mix(y*(.34+.8*exp(-lum/.06)),y/(1.+1.1*y)*vec3(1.,.82,.60),smoothstep(.15,.9,g));   /* panes held below clipping */
             float a=t.a*smoothstep(0.,.02,su.x)*smoothstep(1.,.98,su.x); o=col*a; T=1.-a; } } }
       if(T<.004) return o;
-      vec4 n=strip(2,d,30.,64.,-7.0,13.44,5.76,0.,.2197,.3); o+=T*n.rgb*.34; T*=1.-n.a; if(T<.004) return o;
+      vec4 n=strip(2,d,30.,64.,-7.0,13.44,5.76,0.,0.,.3); o+=T*n.rgb*.34; T*=1.-n.a; if(T<.004) return o;
       vec4 v=strip(1,d,108.,170.,-24.5,40.8,5.4,.5,0.,0.); float g=max(0.,v.r*1.15-v.b*.82); o+=T*(v.rgb*.46*mix(vec3(1.),vec3(1.05,.70,.34),smoothstep(.15,1.2,g))+vec3(1.,.62,.26)*min(g,.6)*.55); T*=1.-v.a; if(T<.004) return o;
       float hz=(e.y+.03)*16.; o+=T*vec3(.020,.040,.085)*exp(-hz*hz);
       vec4 f=strip(0,d,600.,1000.,-30.,160.,4.32,0.,0.,0.); o+=T*(f.rgb*.34+vec3(.020,.045,.105)*.62*f.a); T*=1.-f.a; if(T<.004) return o;
