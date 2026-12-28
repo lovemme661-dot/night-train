@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>밤 기차 스터디</title><meta name="claude:search" content="눈 오는 밤 기차 객실 풍경 위에 오늘 날짜와 시계, 큰 글씨 메모장이 떠 있는 공부 화면. 뽀모도로 타이머, 스톱워치, 할 일, 공부 기록, 철길과 눈바람 소리가 있다. Night train study timer, clock and notepad.">
-<!-- 밤 기차 스터디 v10.1 -->
+<!-- 밤 기차 스터디 v10.2 -->
 <style>@font-face{font-family:'NT Round';font-weight:400 700;font-style:normal;font-display:block;size-adjust:100%;ascent-override:92%;descent-override:23%;line-gap-override:0%;src:url(156d6211bc.woff2) format('woff2')}
 @font-face{font-family:'NT Book';font-weight:400 700;font-style:normal;font-display:block;size-adjust:92%;ascent-override:98%;descent-override:16%;line-gap-override:0%;src:url(f81a6a66cc.woff2) format('woff2')}
 @font-face{font-family:'NT Hand';font-weight:400 700;font-style:normal;font-display:block;size-adjust:126%;ascent-override:80%;descent-override:24%;line-gap-override:0%;src:url(2224fde190.woff2) format('woff2')}
@@ -779,6 +779,7 @@ function createStage(canvas, S, onReady) {
   /*GOV*/
   let cut = false, half = false, native = 0, fast = false, warm = 12, lag = 0, lastRaf = 0, lastDraw = 0, holdUntil = 0;
   let late = 0, okFor = 0, upWait = 1500, ups = 0, sinceUp = 1e9, trial = null, barred = 0, barFor = 15000, winT = 0;
+  let held = false, frees = 0, freeAt = -1e9;              /* held: the browser itself ticks slowly, whatever we draw */
   const gaps = [], ticks = [], drawn = [];
   const hold = (ms = 700) => { holdUntil = Math.max(holdUntil, performance.now() + ms); ticks.length = 0; winT = 0; late = okFor = 0; };
   const settle = () => { trial = null; hold(4000); };       /* after loading, a new view, pressing begin, coming back to the tab */
@@ -825,6 +826,14 @@ function createStage(canvas, S, onReady) {
     if (document.hidden || !cur) { lastDraw = now; hold(); return 0; }
     if (tick > 3 && tick < 250) { gaps.push(tick); if (gaps.length > 24) gaps.shift(); }
     if (gaps.length >= 8) { const low = [...gaps].sort((a, b) => a - b)[gaps.length >> 3]; if (!native || low < native * .96) native = Math.max(4, low); else if (low < native * 1.04) native += (low - native) * .02; }   /* the screen's own rhythm: the quickest it has ticked */
+    if (gaps.length === 24 && native && quality === 'auto') {   /* drawing only every 2nd-4th tick, yet the ticks between are missing too: a covered window or a saving browser, not our load */
+      const mid = [...gaps].sort((a, b) => a - b)[12];
+      if (cut || half) { if (mid > native * 1.5) held = true; }
+      if (held && mid < native * 1.15) {                      /* let go: straight back to full, nothing to be careful about */
+        held = false; if (now - freeAt > 60000) frees = 0; freeAt = now;
+        if (++frees <= 4) { toLevel([false, false, 1]); trial = null; barred = 0; barFor = 15000; upWait = 1500; ups = 0; sinceUp = 1e9; hold(1500); }
+      }
+    }
     if (warm > 0) { warm--; lastDraw = now; return 0; }       /* a few quiet ticks first, to hear that rhythm */
     const r = native || 1000 / 60, base = Math.max(1, Math.ceil(1000 / 150 / r - .08)); fast = base * r < 12.5;
     period = base * r * (cut && fast ? 2 : 1) * (half ? 2 : 1);
